@@ -17,6 +17,7 @@ import { useTutorial } from '../../contexts/TutorialContext';
 import { clearHistoryOnServer, type ClearHistoryScope } from '../../services/serverApi';
 import { ItemRequests } from '../../components/ItemRequests';
 import { EmailNotificationSettings } from '../../components/EmailNotificationSettings';
+import { TermsOfService } from '../../components/TermsOfService';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { supabase } from '../../utils/supabase';
 import { PRICE_TIERS } from '../../utils/price';
@@ -70,6 +71,7 @@ export default function Settings() {
   const [showClearOptions, setShowClearOptions] = useState(false);
   const [clearing, setClearing] = useState<ClearHistoryScope | null>(null);
   const [clearStatus, setClearStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [showTerms, setShowTerms] = useState(false);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -239,6 +241,15 @@ export default function Settings() {
         >
           <Text style={styles.signOutText}>Replay Graph Tutorial</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setShowTerms(true)}
+          style={({ pressed }) => [styles.legalRow, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Ionicons name="document-text-outline" size={20} color={theme.primary} />
+          <Text style={[styles.legalText, { color: theme.text }]}>Terms of Service</Text>
+          <Ionicons name="chevron-forward" size={18} color={theme.mutedText} />
+        </Pressable>
       </View>
 
       <ItemRequests />
@@ -314,6 +325,7 @@ export default function Settings() {
           </Text>
         )}
       </View>
+      <TermsOfService mode="view" onClose={() => setShowTerms(false)} visible={showTerms} />
     </ScrollView>
   );
 }
@@ -396,6 +408,20 @@ const styles = StyleSheet.create({
   guideLabel: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  legalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    marginTop: 4,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  legalText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
   },
   dangerButton: {
     minHeight: 46,

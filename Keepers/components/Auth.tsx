@@ -11,10 +11,12 @@ import {
   View,
 } from 'react-native';
 import { Text, TextInput } from './Text';
+import { TermsOfService } from './TermsOfService';
 
 import { useAppTheme } from '../hooks/useAppTheme';
 import { TAB_CONTENT_MAX_WIDTH } from '../constants/layout';
 import { Fonts } from '../constants/fonts';
+import { TERMS_VERSION } from '../constants/termsOfService';
 import { supabase } from '../utils/supabase';
 
 export default function Auth() {
@@ -22,6 +24,7 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
 
   async function signInWithEmail() {
     setLoading(true);
@@ -36,19 +39,24 @@ export default function Auth() {
     setLoading(false);
   }
 
+  // Runs only after the user has scrolled through and agreed to the Terms of Service.
   async function signUpWithEmail() {
     setLoading(true);
     const { error } = await supabase.auth.signUp({
       email,
       password,
+      options: {
+        data: { tos_accepted_version: TERMS_VERSION, tos_accepted_at: new Date().toISOString() },
+      },
     });
 
+    setLoading(false);
+    setShowTerms(false);
     if (error) {
       Alert.alert('Sign up failed', error.message);
     } else {
       //Alert.alert('Check your inbox', 'Confirm your email to complete sign up.');
     }
-    setLoading(false);
   }
 
   return (
@@ -142,14 +150,24 @@ export default function Auth() {
                 },
               ]}
               disabled={loading}
-              onPress={signUpWithEmail}
+              onPress={() => setShowTerms(true)}
             >
               <Text style={[styles.secondaryButtonText, { color: theme.text }]}>Create account</Text>
             </Pressable>
 
+            <Text style={[styles.termsNote, { color: theme.mutedText }]}>
+              You&apos;ll review and accept our Terms of Service before your account is created.
+            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <TermsOfService
+        accepting={loading}
+        mode="accept"
+        onAccept={signUpWithEmail}
+        onClose={() => setShowTerms(false)}
+        visible={showTerms}
+      />
     </SafeAreaView>
   );
 }
@@ -220,6 +238,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
+  },
+  termsNote: {
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: -6,
   },
   secondaryButtonText: {
     fontSize: 15,
