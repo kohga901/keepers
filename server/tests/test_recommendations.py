@@ -4,7 +4,7 @@ from unittest.mock import patch
 import faiss
 import numpy as np
 
-from tests.support import BackendTest, Startup, catalog, recommendations as rec, store, vector
+from tests.support import GENDERED_CATALOG, BackendTest, Startup, catalog, recommendations as rec, set_genders, store, vector
 
 
 class PreferenceTests(BackendTest):
@@ -145,6 +145,67 @@ class RankingTests(BackendTest):
         result = rec._fill_results({"exploit": [1, 2, 3, 4], "adjacent": [], "random": [3, 5]}, 10, 3, 1)
         self.assertEqual(set(result), {2, 3, 4, 5})
         self.assertEqual(len(result), 4)
+
+
+class GenderFilterTests(BackendTest):
+    def setUp(self):
+        super().setUp()
+        set_genders(GENDERED_CATALOG)
+
+    def test_stored_genders_normalize_to_one_gender_or_both(self):
+        cases = {"men": "men", "MEN": "men", "Men's": "men", "male": "men", " women ": "women",
+                 "Women's": "women", "female": "women", "ladies": "women", "unisex": None,
+                 "unknown": None, "": None, None: None, "kids": None}
+        for stored, expected in cases.items():
+            with self.subTest(stored=stored):
+                self.assertEqual(Startup.normalize_gender(stored), expected)
+
+    def test_gender_is_strict_but_unisex_and_unknown_items_count_as_both(self):
+        self.assertEqual(Startup.resolve_filter([], "men"), {1, 2, 4, 5})
+        self.assertEqual(Startup.resolve_filter([], "women"), {3, 4, 5, 6})
+        self.assertIsNone(Startup.resolve_filter([], None))
+
+    def test_gender_narrows_a_tag_filter_instead_of_widening_it(self):
+        # pants = 3, 5, 6 and shirt = 1, 2, 4.
+        self.assertEqual(Startup.resolve_filter(["pants"], "men"), {5})
+        self.assertEqual(Startup.resolve_filter(["shirt"], "women"), {4})
+        self.assertEqual(Startup.resolve_filter(["shirt", "black"], "women"), set())
+        self.assertEqual(Startup.resolve_filter(["pants", "black"], None), {3, 6})
+
+    def test_a_gender_only_feed_never_returns_an_item_for_the_other_gender(self):
+        allowed = Startup.resolve_filter([], "women")
+        result = rec.get_recommendations(vector(1), [], n=10, allowed_ids=allowed)
+        self.assertTrue(result)
+        self.assertLessEqual(set(result), {3, 4, 5, 6})
+
+    def test_live_gender_changes_apply_without_a_restart(self):
+        Startup.set_item_gender(4, "women")
+        self.assertNotIn(4, Startup.resolve_filter([], "men"))
+        Startup.set_item_gender(4, "men")
+        self.assertNotIn(4, Startup.resolve_filter([], "women"))
+        self.assertIn(4, Startup.resolve_filter([], "men"))
+        Startup.set_item_gender(4, None)
+        self.assertIn(4, Startup.resolve_filter([], "women"))
+
+    def test_startup_loads_genders_from_the_clothing_table(self):
+        Startup.ready = False
+        Startup.gender_only_items = {}
+        raw = np.stack([vector(1), vector(0, 1), vector(-1)])
+        with patch.object(Startup, "_fetch_embeddings", return_value=([1, 3, 5], raw)):
+            Startup.initialize()
+        self.assertTrue(Startup.ready)
+        self.assertEqual(Startup.resolve_filter([], "men"), {1, 5})
+        self.assertEqual(Startup.resolve_filter([], "women"), {3, 5})
+
+    def test_startup_gender_failure_shows_every_item_instead_of_none(self):
+        Startup.ready = False
+        raw = np.stack([vector(1), vector(0, 1), vector(-1)])
+        with patch.object(Startup, "_fetch_embeddings", return_value=([1, 3, 5], raw)), \
+                patch.object(Startup, "_fetch_genders", side_effect=RuntimeError("genders unavailable")), \
+                self.assertLogs("services.Startup", level="ERROR"):
+            Startup.initialize()
+        self.assertTrue(Startup.ready)
+        self.assertEqual(Startup.resolve_filter([], "men"), {1, 3, 5})
 
 
 if __name__ == "__main__":

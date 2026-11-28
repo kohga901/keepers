@@ -5,7 +5,7 @@ Defines the API routes for clothing-related operations in the Keepers app.
 
 Endpoints:
     - POST /clothes/swipe           — record a like or dislike swipe for a clothing item
-    - POST /clothes/recommendations — return personalised recommendations based on the user's preference vector, optionally filtered by tags
+    - POST /clothes/recommendations — return personalised recommendations based on the user's preference vector, optionally filtered by tags and gender
     - GET  /clothes/tags            — list the tags (with category) recommendations can be filtered by
     - GET    /clothes/liked/{user_id}              — list the items a user has liked
     - GET    /clothes/disliked/{user_id}           — list the items a user has disliked
@@ -47,6 +47,9 @@ class RecommendationRequest(BaseModel):
     # Tags to filter by. Tags of the same category are alternatives, different
     # categories must all match (see Startup.resolve_filter). Empty means no filter.
     categories: list[str] = Field(default_factory=list)
+    # Strict gender filter: "men" or "women" leaves out items only for the other gender.
+    # Unisex and unknown items count as both, so they show under either. None means no filter.
+    gender: Literal["men", "women"] | None = None
 
 
 class Reason(BaseModel):
@@ -106,10 +109,11 @@ def _fetch_clothing_items(item_ids: list[int]) -> list[dict]:
     # Return the items in the same order as item_ids.
     return sorted(response.data, key=lambda x: order.get(x["item_id"], 999))
 
-def _take_approved_requests(user_id: str, limit: int) -> tuple[list[dict], list[int]]:
+def _take_approved_requests(user_id: str, limit: int, allowed_ids: set[int] | None = None) -> tuple[list[dict], list[int]]:
     """
     DB function. Returns up to `limit` of the user's approved item requests that they haven't been
     shown yet, as Clothing rows, plus the ids of the requests so they can be marked seen afterwards.
+    Requests whose item isn't in `allowed_ids` (when given) are left for later, unseen.
     Any failure just means no requested items this time, so it never breaks the feed.
     """
     try:
@@ -129,7 +133,8 @@ def _take_approved_requests(user_id: str, limit: int) -> tuple[list[dict], list[
 
         # Keep each request paired with its item, in case an item row has gone missing.
         items = {item["item_id"]: item for item in _fetch_clothing_items([r["clothes_id"] for r in response.data])}
-        taken = [r for r in response.data if r["clothes_id"] in items]
+        taken = [r for r in response.data if r["clothes_id"] in items
+                 and (allowed_ids is None or r["clothes_id"] in allowed_ids)]
         return [items[r["clothes_id"]] for r in taken], [r["id"] for r in taken]
     except Exception as e:
         log.warning("Could not load approved item requests for user=%s: %r", user_id, e)
@@ -401,8 +406,8 @@ def recommendations(req: RecommendationRequest, background_tasks: BackgroundTask
         # Number of items the client asked for.
         n = req.n
 
-        # Items allowed by the tag filter, or None if there is no filter.
-        allowed_ids = Startup.resolve_filter(req.categories)
+        # Items allowed by the tag and gender filters, or None if there is no filter.
+        allowed_ids = Startup.resolve_filter(req.categories, req.gender)
 
         # Build the pref_vec of the user from their swipe history.
         pref_vec = compute_pref_vec(liked_ids, disliked_ids)
@@ -421,14 +426,16 @@ def recommendations(req: RecommendationRequest, background_tasks: BackgroundTask
             results = Startup.drop_duplicates(results)
         # Otherwise get the items recommended for the pref_vec.
         else:
-            # With no filter, explore more if the user's recent likes were made under one.
-            boost = 0.0 if allowed_ids is not None else filtered_like_share(liked_ids, user_state.filtered_ids(req.user_id))
+            # With no tag filter, explore more if the user's recent likes were made under one.
+            # Gender is a standing choice rather than a narrow look, so it doesn't count here.
+            boost = 0.0 if req.categories else filtered_like_share(liked_ids, user_state.filtered_ids(req.user_id))
             results = get_recommendations(pref_vec, excluded_ids, n=n*5, batch_size=n,
                                           allowed_ids=allowed_ids, explore_boost=boost, sources=sources)
 
         # Items the user asked for that were approved go first, so they can see the request worked.
         # A tag filter is the user choosing what to see, so they wait until it is cleared.
-        requested_items, requested_request_ids = ([], []) if req.categories else _take_approved_requests(req.user_id, n)
+        # Under a gender filter only the requests that match it are shown; the rest wait.
+        requested_items, requested_request_ids = ([], []) if req.categories else _take_approved_requests(req.user_id, n, allowed_ids)
         for item in requested_items:
             item["requested_by_you"] = True
         requested_ids = {item["item_id"] for item in requested_items}
@@ -459,7 +466,7 @@ def recommendations(req: RecommendationRequest, background_tasks: BackgroundTask
                      trending_choice.like_count, trending_choice.days)
 
         # Remember what was sent so it is never sent to this user again.
-        user_state.mark_served(req.user_id, [i["item_id"] for i in items], filtered=allowed_ids is not None)
+        user_state.mark_served(req.user_id, [i["item_id"] for i in items], filtered=bool(req.categories))
 
         # The requested items are on their way, so they won't be put first again.
         if requested_request_ids:

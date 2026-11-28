@@ -7,6 +7,8 @@
  * Date: 2026-10-19
  */
 
+import type { GenderFilter } from './genderFilter';
+
 export type Tag = {
   Tag: string;
   Category: string;
@@ -52,6 +54,22 @@ export const groupByCategory = (tags: readonly Tag[]): readonly TagGroup[] => {
 // Two selections are the same filter if they hold the same tags, in any order.
 export const sameSelection = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((tag) => b.includes(tag));
+
+// Everything the swiper's filter sheet picks: tags (alternatives within a category) and a strict gender.
+export type FeedFilter = {
+  tags: readonly string[];
+  gender: GenderFilter;
+};
+
+export const NO_FILTER: FeedFilter = { tags: [], gender: null };
+
+// Two filters are the same if they pick the same gender and the same tags, in any order.
+export const sameFilter = (a: FeedFilter, b: FeedFilter): boolean =>
+  a.gender === b.gender && sameSelection(a.tags, b.tags);
+
+// How many choices the filter holds, for the badge on the filter button. A gender counts as one.
+export const activeFilterCount = (filter: FeedFilter): number =>
+  filter.tags.length + (filter.gender === null ? 0 : 1);
 
 // What the deck should say when it has no cards left.
 export const emptyDeckMessage = (filterActive: boolean, loadFailed: boolean): string =>

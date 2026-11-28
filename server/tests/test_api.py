@@ -6,7 +6,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 import numpy as np
 
-from tests.support import BackendTest, Startup, app, clothes, store, user_state, vector
+from tests.support import GENDERED_CATALOG, BackendTest, Startup, app, clothes, set_genders, store, user_state, vector
 
 
 class ClothesApiTests(BackendTest):
@@ -16,8 +16,9 @@ class ClothesApiTests(BackendTest):
         self.client = TestClient(app, raise_server_exceptions=False)
         self.addCleanup(self.client.close)
 
-    def recommend(self, user="alice", n=10, tags=None):
-        return self.client.post("/clothes/recommendations", json={"user_id": user, "n": n, "categories": tags or []})
+    def recommend(self, user="alice", n=10, tags=None, **extra):
+        return self.client.post("/clothes/recommendations",
+                                json={"user_id": user, "n": n, "categories": tags or [], **extra})
 
     def swipe(self, item, liked=True, user="alice"):
         return self.client.post("/clothes/swipe", json={"user_id": user, "item_id": item, "liked": liked})
@@ -48,6 +49,43 @@ class ClothesApiTests(BackendTest):
         self.assertEqual([item["item_id"] for item in response.json()["recommendations"]], [3])
         self.assertEqual(user_state.filtered_ids("alice"), {3})
         self.assertEqual(self.recommend(tags=["missing"]).json(), {"recommendations": []})
+
+    def test_gender_filter_only_sends_matching_unisex_and_unknown_items(self):
+        set_genders(GENDERED_CATALOG)
+        men = [i["item_id"] for i in self.recommend(gender="men").json()["recommendations"]]
+        # 1 and 2 are one product, so only one of them is sent.
+        self.assertEqual(len(men), 3)
+        self.assertLessEqual(set(men), {1, 2, 4, 5})
+        self.assertTrue({4, 5} <= set(men))
+        # Gender isn't a narrow look like a tag filter, so it doesn't push later feeds to explore.
+        self.assertEqual(user_state.filtered_ids("alice"), frozenset())
+
+        self.react("Likes", "bob", 3)
+        women = [i["item_id"] for i in self.recommend(user="bob", gender="women").json()["recommendations"]]
+        self.assertEqual(set(women), {4, 5, 6})
+
+    def test_gender_and_tags_combine_and_no_gender_keeps_todays_feed(self):
+        set_genders(GENDERED_CATALOG)
+        response = self.recommend(tags=["pants"], gender="men")
+        self.assertEqual([i["item_id"] for i in response.json()["recommendations"]], [5])
+        self.assertEqual(len(self.recommend(user="bob", gender=None).json()["recommendations"]), 5)
+
+    def test_unknown_gender_values_are_rejected(self):
+        for gender in ("male", "unisex", "MEN"):
+            with self.subTest(gender=gender):
+                self.assertEqual(self.recommend(gender=gender).status_code, 422)
+
+    def test_approved_requests_wait_out_a_gender_filter_they_dont_match(self):
+        set_genders(GENDERED_CATALOG)
+        store.rows["Item_Requests"].append({"id": 1, "user_id": "alice", "clothes_id": 3, "status": "approved",
+                                            "seen_by_user": False, "created_at": "2026-11-01T00:00:00+00:00"})
+        held = self.recommend(n=2, gender="men").json()["recommendations"]
+        self.assertFalse(any(i["requested_by_you"] for i in held))
+        self.assertFalse(store.rows["Item_Requests"][0]["seen_by_user"])
+
+        shown = self.recommend(n=2, gender="women").json()["recommendations"]
+        self.assertEqual(shown[0]["item_id"], 3)
+        self.assertTrue(shown[0]["requested_by_you"])
 
     def test_database_row_order_cannot_change_recommendation_order(self):
         # Database IN queries do not promise the ranking order requested by the app.

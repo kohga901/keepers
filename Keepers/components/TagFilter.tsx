@@ -1,8 +1,9 @@
 /**
  * File: TagFilter.tsx
- * Description: Filter button (shown in the header) and tag picker for the swiper. The sheet edits a draft selection and
- *              reports it through `onChange` once, when it closes, so choosing several tags
- *              costs one reload of the feed instead of one per tag.
+ * Description: Filter button (shown in the header) and filter sheet for the swiper. The sheet picks a
+ *              gender (Any / Men / Women) and tags. It edits a draft and reports it through `onChange`
+ *              once, when it closes, so changing several choices costs one reload of the feed
+ *              instead of one per choice.
  * Author: Derek Tinoco
  * Date: 2026-10-19
  */
@@ -12,28 +13,32 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAppTheme } from '../hooks/useAppTheme';
-import { groupByCategory, toggleTag, type Tag } from '../utils/tagFilter';
+import { GENDER_OPTIONS } from '../utils/genderFilter';
+import { activeFilterCount, groupByCategory, NO_FILTER, toggleTag, type FeedFilter, type Tag } from '../utils/tagFilter';
 import { Text } from './Text';
 
 type Props = {
   tags: readonly Tag[];
-  selected: readonly string[];
-  onChange: (selected: readonly string[]) => void;
+  filter: FeedFilter;
+  onChange: (filter: FeedFilter) => void;
 };
 
-export const TagFilter: React.FC<Props> = ({ tags, selected, onChange }) => {
+export const TagFilter: React.FC<Props> = ({ tags, filter, onChange }) => {
   const { theme } = useAppTheme();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<readonly string[]>(selected);
+  const [draft, setDraft] = useState<FeedFilter>(filter);
 
   const openSheet = () => {
-    setDraft(selected);
+    setDraft(filter);
     setOpen(true);
   };
   const commit = () => {
     setOpen(false);
     onChange(draft);
   };
+
+  const count = activeFilterCount(filter);
+  const draftIsEmpty = activeFilterCount(draft) === 0;
 
   return (
     <>
@@ -44,9 +49,9 @@ export const TagFilter: React.FC<Props> = ({ tags, selected, onChange }) => {
         style={[styles.button, { backgroundColor: theme.tabBg, borderColor: theme.border }]}
       >
         <Ionicons name="filter" size={20} color={theme.tabActive} />
-        {selected.length > 0 && (
+        {count > 0 && (
           <View style={[styles.badge, { backgroundColor: theme.primary }]}>
-            <Text style={styles.badgeText}>{selected.length}</Text>
+            <Text style={styles.badgeText}>{count}</Text>
           </View>
         )}
       </Pressable>
@@ -56,27 +61,55 @@ export const TagFilter: React.FC<Props> = ({ tags, selected, onChange }) => {
           <View style={[styles.sheet, { backgroundColor: theme.tabBg }]}>
             <View style={styles.header}>
               <Text style={styles.title}>Filter items</Text>
-              <Pressable accessibilityRole="button" onPress={() => setDraft([])} disabled={draft.length === 0}>
-                <Text style={[styles.clear, { color: theme.primary }, draft.length === 0 && styles.disabled]}>
+              <Pressable accessibilityRole="button" onPress={() => setDraft(NO_FILTER)} disabled={draftIsEmpty}>
+                <Text style={[styles.clear, { color: theme.primary }, draftIsEmpty && styles.disabled]}>
                   Clear
                 </Text>
               </Pressable>
             </View>
 
             <ScrollView>
-              {tags.length === 0 && <Text style={{ color: theme.mutedText }}>No filters available.</Text>}
+              <View style={styles.group}>
+                <Text style={[styles.groupTitle, { color: theme.mutedText }]}>Gender</Text>
+                <View
+                  accessibilityRole="radiogroup"
+                  style={[styles.segments, { borderColor: theme.primary }]}
+                >
+                  {GENDER_OPTIONS.map(({ value, label }, i) => {
+                    const isOn = draft.gender === value;
+                    return (
+                      <Pressable
+                        key={label}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: isOn }}
+                        onPress={() => setDraft({ ...draft, gender: value })}
+                        style={[
+                          styles.segment,
+                          i > 0 && { borderLeftWidth: 1, borderLeftColor: theme.primary },
+                          isOn && { backgroundColor: theme.primary },
+                        ]}
+                      >
+                        <Text style={[styles.chipText, { color: isOn ? '#FFFFFF' : theme.primary }]}>{label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={[styles.hint, { color: theme.mutedText }]}>Unisex pieces show under both.</Text>
+              </View>
+
+              {tags.length === 0 && <Text style={{ color: theme.mutedText }}>No other filters available.</Text>}
               {groupByCategory(tags).map(({ category, tags: members }) => (
                 <View key={category} style={styles.group}>
                   <Text style={[styles.groupTitle, { color: theme.mutedText }]}>{category}</Text>
                   <View style={styles.chips}>
                     {members.map(({ Tag: tag }) => {
-                      const isOn = draft.includes(tag);
+                      const isOn = draft.tags.includes(tag);
                       return (
                         <Pressable
                           key={tag}
                           accessibilityRole="button"
                           accessibilityState={{ selected: isOn }}
-                          onPress={() => setDraft(toggleTag(draft, tag))}
+                          onPress={() => setDraft({ ...draft, tags: toggleTag(draft.tags, tag) })}
                           style={[
                             styles.chip,
                             { borderColor: theme.primary },
@@ -135,6 +168,9 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
   group: { marginBottom: 16, gap: 8 },
   groupTitle: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
+  segments: { flexDirection: 'row', borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  segment: { flex: 1, alignItems: 'center', paddingVertical: 8 },
+  hint: { fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { fontSize: 14, fontWeight: '600' },

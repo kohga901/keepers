@@ -20,7 +20,8 @@ import { ImageLookupModal } from '../../components/ai/ImageLookupModal';
 import { ReasonSheet } from '../../components/ReasonSheet';
 import { TagFilter } from '../../components/TagFilter';
 import { TrendingBadge } from '../../components/TrendingBadge';
-import { emptyDeckMessage, sameSelection, type Tag } from '../../utils/tagFilter';
+import { activeFilterCount, emptyDeckMessage, NO_FILTER, sameFilter, type FeedFilter, type Tag } from '../../utils/tagFilter';
+import { loadGenderFilter, saveGenderFilter } from '../../services/genderPreference';
 import { usePriceDisplay } from '../../contexts/PriceDisplayContext';
 import { useStackHeaderHeight } from '../../contexts/StackHeaderHeightContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
@@ -102,11 +103,11 @@ const App: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
 
-  // Tag filter. The ref mirrors the state so fetches already in flight read the current filter, and
+  // Tag and gender filter. The ref mirrors the state so fetches already in flight read the current filter, and
   // the generation counts filter changes so a response for an older filter can be thrown away.
   const [tags, setTags] = useState<readonly Tag[]>([]);
-  const [selectedTags, setSelectedTags] = useState<readonly string[]>([]);
-  const selectedTagsRef = useRef<readonly string[]>([]);
+  const [filter, setFilter] = useState<FeedFilter>(NO_FILTER);
+  const filterRef = useRef<FeedFilter>(NO_FILTER);
   const fetchGeneration = useRef(0);
 
   const markOutOfCards = () => {
@@ -122,7 +123,8 @@ const App: React.FC = () => {
 
     const request = (async () => {
       try {
-        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTagsRef.current);
+        const { tags: selectedTags, gender } = filterRef.current;
+        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTags, gender);
 
         // The filter changed while this was loading, so these cards are for the old filter.
         if (generation !== fetchGeneration.current) return false;
@@ -166,11 +168,13 @@ const App: React.FC = () => {
   };
 
   // Swaps the filter and starts a fresh deck for it. Cards already loaded for the old filter are dropped.
-  const applyFilter = (next: readonly string[]) => {
-    if (sameSelection(next, selectedTagsRef.current)) return;
+  // The gender choice is saved on this device; tags last until the app closes.
+  const applyFilter = (next: FeedFilter) => {
+    if (sameFilter(next, filterRef.current)) return;
 
-    selectedTagsRef.current = next;
-    setSelectedTags(next);
+    if (next.gender !== filterRef.current.gender) void saveGenderFilter(next.gender);
+    filterRef.current = next;
+    setFilter(next);
     fetchGeneration.current += 1;
     pendingFetch.current = null;
 
@@ -189,13 +193,13 @@ const App: React.FC = () => {
 
       stack.setOptions({
         headerRight: () => <View style={{ marginRight: filterRightInset }}>
-          <TagFilter tags={tags} selected={selectedTags} onChange={applyFilter} />
+          <TagFilter tags={tags} filter={filter} onChange={applyFilter} />
         </View>,
       });
       return () => stack.setOptions({ headerRight: undefined });
       // applyFilter only reads refs and state setters, so the copy captured here never goes stale.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [navigation, isAuthenticated, tags, selectedTags, filterRightInset])
+    }, [navigation, isAuthenticated, tags, filter, filterRightInset])
   );
 
   // The filter options, loaded once the user is signed in.
@@ -239,7 +243,17 @@ const App: React.FC = () => {
       setIsFeedLoading(true);
 
       try {
-        const data = await getRecommendationsFromServer(amountOfItemsToFetch);
+        // The saved gender choice applies from the very first batch, unless the user already
+        // changed the filter while it was being read.
+        const generation = fetchGeneration.current;
+        const savedGender = await loadGenderFilter();
+        if (generation === fetchGeneration.current && savedGender !== filterRef.current.gender) {
+          filterRef.current = { ...filterRef.current, gender: savedGender };
+          setFilter(filterRef.current);
+        }
+
+        const { tags: selectedTags, gender } = filterRef.current;
+        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTags, gender);
         const parsedCards: Item[] = data ? data.map(toItem) : [];
 
         if (parsedCards.length === 0) {
@@ -390,7 +404,7 @@ const App: React.FC = () => {
       {outOfCards ? (
         <View style={styles.messageContainer}>
           <Text style={styles.messageText}>
-            {emptyDeckMessage(selectedTags.length > 0, refreshFailed)}
+            {emptyDeckMessage(activeFilterCount(filter) > 0, refreshFailed)}
           </Text>
           <Pressable
             accessibilityLabel="Load more items"

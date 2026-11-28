@@ -9,6 +9,7 @@
 
 import { supabase } from '../utils/supabase';
 import { getClothing } from './dataServices';
+import { matchesGender, type GenderFilter } from '../utils/genderFilter';
 import type { Tag } from '../utils/tagFilter';
 
 export const SERVER_BASE_URL = process.env.EXPO_PUBLIC_SERVER_URL || 'https://keepers-fu6r.onrender.com';
@@ -19,29 +20,40 @@ type SwipePayload = {
   liked: boolean;
 };
 
-// What to show when the server can't answer. The unfiltered catalog would ignore the user's filter,
-// so while a filter is active the answer is "nothing" instead.
-const fallbackItems = (categories: readonly string[]) =>
-  categories.length === 0 ? getClothing() : Promise.resolve([]);
+// What to show when the server can't answer. The unfiltered catalog would ignore a tag filter,
+// so while one is active the answer is "nothing" instead. A gender filter is applied here, since
+// each catalog row carries its gender.
+const fallbackItems = async (categories: readonly string[], gender: GenderFilter = null) => {
+  if (categories.length > 0) return [];
+  const items = await getClothing();
+  return gender === null ? items : items?.filter((item) => matchesGender(item.item_gender, gender));
+};
 
-export const getRecommendationsFromServer = async (n: number, categories: readonly string[] = []) => {
+export const getRecommendationsFromServer = async (
+  n: number,
+  categories: readonly string[] = [],
+  gender: GenderFilter = null,
+) => {
+  const fallback = () => fallbackItems(categories, gender);
   const { data: userData, error: userError } = await supabase.auth.getUser();
 
   if (userError || !userData.user) {
     console.error('No user found');
-    return await fallbackItems(categories); // fallback
+    return await fallback(); // fallback
   }
 
   const payload = {
     user_id: userData.user.id,
     n,
     categories,
+    // Only sent when set, so a request without one is exactly what it was before.
+    ...(gender === null ? {} : { gender }),
   };
 
   // if server URL not set
   if (!SERVER_BASE_URL) {
     console.log('No server URL → fallback');
-    return await fallbackItems(categories);
+    return await fallback();
   }
 
   try {
@@ -54,7 +66,7 @@ export const getRecommendationsFromServer = async (n: number, categories: readon
     // bad response
     if (!response.ok) {
       console.log(`Server failed → fallback (${explainServerFailure(response.status)})`);
-      return await fallbackItems(categories);
+      return await fallback();
     }
 
     const result = await response.json();
@@ -66,14 +78,14 @@ export const getRecommendationsFromServer = async (n: number, categories: readon
 
     if (data.length === 0) {
       console.log('Empty → fallback');
-      return await fallbackItems(categories);
+      return await fallback();
     }
 
     return data;
 
   } catch (error) {
     console.log('Error → fallback', error);
-    return await fallbackItems(categories);
+    return await fallback();
   }
 };
 
