@@ -51,6 +51,25 @@ export const groupByCategory = (tags: readonly Tag[]): readonly TagGroup[] => {
     }));
 };
 
+// Categories shown first in the filter sheet, right below Gender, in this order. The rest follow by name.
+export const PINNED_CATEGORIES: readonly string[] = ['style'];
+
+// Moves the pinned categories to the front, keeping every other group in its existing order.
+// Category names are matched without regard to case. Nothing is mutated.
+//
+// Example:  [color, fit, style]  →  [style, color, fit]
+export const pinCategories = (
+  groups: readonly TagGroup[],
+  pinned: readonly string[] = PINNED_CATEGORIES,
+): readonly TagGroup[] => {
+  const rank = (group: TagGroup) => {
+    const i = pinned.findIndex((name) => name.toLowerCase() === group.category.toLowerCase());
+    return i === -1 ? pinned.length : i;
+  };
+  // sort() is stable, so groups with the same rank keep their order.
+  return [...groups].sort((a, b) => rank(a) - rank(b));
+};
+
 // Two selections are the same filter if they hold the same tags, in any order.
 export const sameSelection = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((tag) => b.includes(tag));

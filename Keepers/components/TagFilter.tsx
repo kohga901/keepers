@@ -14,7 +14,15 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAppTheme } from '../hooks/useAppTheme';
 import { GENDER_OPTIONS } from '../utils/genderFilter';
-import { activeFilterCount, groupByCategory, NO_FILTER, toggleTag, type FeedFilter, type Tag } from '../utils/tagFilter';
+import {
+  activeFilterCount,
+  groupByCategory,
+  NO_FILTER,
+  pinCategories,
+  toggleTag,
+  type FeedFilter,
+  type Tag,
+} from '../utils/tagFilter';
 import { Text } from './Text';
 
 type Props = {
@@ -98,7 +106,7 @@ export const TagFilter: React.FC<Props> = ({ tags, filter, onChange }) => {
               </View>
 
               {tags.length === 0 && <Text style={{ color: theme.mutedText }}>No other filters available.</Text>}
-              {groupByCategory(tags).map(({ category, tags: members }) => (
+              {pinCategories(groupByCategory(tags)).map(({ category, tags: members }) => (
                 <View key={category} style={styles.group}>
                   <Text style={[styles.groupTitle, { color: theme.mutedText }]}>{category}</Text>
                   <View style={styles.chips}>

@@ -128,6 +128,9 @@ function sheet({ filter = { tags: [], gender: null }, tags = [{ Tag: 'black', Ca
   const press = (text) => { nodes().find((n) => n.type === 'Pressable' && label(n) === text).props.onPress(); render(); };
   render();
   return { changes, press,
+    // Section titles in the order they appear in the sheet.
+    sections: () => nodes().filter((n) => n.type === 'Text' && n.props.style?.[0]?.textTransform === 'uppercase')
+      .map((n) => label(n)),
     open: () => { tree.props.children[0].props.onPress(); render(); },
     radios: () => nodes().filter((n) => n.props.accessibilityRole === 'radio')
       .map((n) => [label(n), n.props.accessibilityState.checked]),
@@ -157,4 +160,25 @@ test('Clear in the filter sheet resets the gender as well as the tags', () => {
   assert.deepEqual(ui.radios(), [['Any', true], ['Men', false], ['Women', false]]);
   ui.press('Done');
   assert.deepEqual(plain(ui.changes), [{ tags: [], gender: null }]);
+});
+
+test('style is pinned to the top of the tag groups and the rest stay in name order', () => {
+  const { groupByCategory, pinCategories } = tagFilter();
+  const tags = [{ Tag: 'red', Category: 'color' }, { Tag: 'slim', Category: 'fit' },
+    { Tag: 'preppy', Category: 'style' }, { Tag: 'boho', Category: 'style' }, { Tag: 'wool', Category: 'material' }];
+  const groups = pinCategories(groupByCategory(tags));
+  assert.deepEqual(plain(groups.map((g) => g.category)), ['style', 'color', 'fit', 'material']);
+  assert.deepEqual(plain(groups[0].tags.map((t) => t.Tag)), ['boho', 'preppy']);
+  // Matching ignores case, and a catalog without a style category is left as it was.
+  assert.deepEqual(plain(pinCategories(groupByCategory([{ Tag: 'x', Category: 'Style' }, { Tag: 'y', Category: 'color' }]))
+    .map((g) => g.category)), ['Style', 'color']);
+  assert.deepEqual(plain(pinCategories(groupByCategory(tags.filter((t) => t.Category !== 'style'))).map((g) => g.category)),
+    ['color', 'fit', 'material']);
+});
+
+test('the filter sheet reads Gender, then Style, then the other tag groups', () => {
+  const ui = sheet({ tags: [{ Tag: 'red', Category: 'color' }, { Tag: 'preppy', Category: 'style' },
+    { Tag: 'slim', Category: 'fit' }] });
+  ui.open();
+  assert.deepEqual(ui.sections(), ['Gender', 'style', 'color', 'fit']);
 });
