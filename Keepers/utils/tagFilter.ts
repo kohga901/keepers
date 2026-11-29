@@ -70,6 +70,23 @@ export const pinCategories = (
   return [...groups].sort((a, b) => rank(a) - rank(b));
 };
 
+// The tag groups that start open when the filter sheet opens: the pinned ones (Style), plus any
+// group that already has a picked tag, so a choice is never hidden. Every other group starts folded.
+export const initiallyOpenCategories = (
+  groups: readonly TagGroup[],
+  selected: readonly string[],
+  pinned: readonly string[] = PINNED_CATEGORIES,
+): readonly string[] =>
+  groups
+    .filter(({ category, tags }) =>
+      pinned.some((name) => name.toLowerCase() === category.toLowerCase()) ||
+      tags.some(({ Tag }) => selected.includes(Tag)))
+    .map(({ category }) => category);
+
+// How many of a group's tags are picked, for the count on a folded group's header.
+export const selectedInGroup = (group: TagGroup, selected: readonly string[]): number =>
+  group.tags.filter(({ Tag }) => selected.includes(Tag)).length;
+
 // Two selections are the same filter if they hold the same tags, in any order.
 export const sameSelection = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((tag) => b.includes(tag));

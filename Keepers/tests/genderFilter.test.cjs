@@ -128,6 +128,12 @@ function sheet({ filter = { tags: [], gender: null }, tags = [{ Tag: 'black', Ca
   const press = (text) => { nodes().find((n) => n.type === 'Pressable' && label(n) === text).props.onPress(); render(); };
   render();
   return { changes, press,
+    // Tag chips on screen (folded groups draw none), and each group header with whether it is open.
+    chips: () => nodes().filter((n) => n.type === 'Pressable' && n.props.accessibilityState
+      && 'selected' in n.props.accessibilityState).map((n) => label(n)),
+    headers: () => nodes().filter((n) => n.type === 'Pressable' && n.props.accessibilityState
+      && 'expanded' in n.props.accessibilityState)
+      .map((n) => [label(n).replace(/\d+$/, ''), n.props.accessibilityState.expanded]),
     // Section titles in the order they appear in the sheet.
     sections: () => nodes().filter((n) => n.type === 'Text' && n.props.style?.[0]?.textTransform === 'uppercase')
       .map((n) => label(n)),
@@ -181,4 +187,40 @@ test('the filter sheet reads Gender, then Style, then the other tag groups', () 
     { Tag: 'slim', Category: 'fit' }] });
   ui.open();
   assert.deepEqual(ui.sections(), ['Gender', 'style', 'color', 'fit']);
+});
+
+test('only Style and groups with a picked tag start open, and a folded group counts its picks', () => {
+  const { groupByCategory, pinCategories, initiallyOpenCategories, selectedInGroup } = tagFilter();
+  const groups = pinCategories(groupByCategory([{ Tag: 'red', Category: 'color' }, { Tag: 'blue', Category: 'color' },
+    { Tag: 'slim', Category: 'fit' }, { Tag: 'boho', Category: 'style' }]));
+  assert.deepEqual(plain(initiallyOpenCategories(groups, [])), ['style']);
+  assert.deepEqual(plain(initiallyOpenCategories(groups, ['slim'])), ['style', 'fit']);
+  assert.equal(selectedInGroup(groups.find((g) => g.category === 'color'), ['red', 'blue', 'slim']), 2);
+});
+
+test('tag groups fold and unfold from their header, and folding keeps the picked tags', () => {
+  const tagList = [{ Tag: 'red', Category: 'color' }, { Tag: 'boho', Category: 'style' }, { Tag: 'slim', Category: 'fit' }];
+  const ui = sheet({ tags: tagList });
+  ui.open();
+  // Only Style is open, so only its chip is on screen.
+  assert.deepEqual(ui.chips(), ['boho']);
+  assert.deepEqual(ui.headers(), [['style', true], ['color', false], ['fit', false]]);
+
+  ui.press('color');
+  assert.deepEqual(ui.chips(), ['boho', 'red']);
+  ui.press('red');
+  ui.press('color1'); // the header now reads "color" plus its pick count
+  assert.deepEqual(ui.chips(), ['boho']);
+  assert.deepEqual(ui.headers(), [['style', true], ['color', false], ['fit', false]]);
+
+  ui.press('Done');
+  assert.deepEqual(plain(ui.changes), [{ tags: ['red'], gender: null }]);
+});
+
+test('reopening the sheet unfolds the groups that hold picked tags', () => {
+  const ui = sheet({ filter: { tags: ['slim'], gender: null },
+    tags: [{ Tag: 'red', Category: 'color' }, { Tag: 'boho', Category: 'style' }, { Tag: 'slim', Category: 'fit' }] });
+  ui.open();
+  assert.deepEqual(ui.headers(), [['style', true], ['color', false], ['fit', true]]);
+  assert.deepEqual(ui.chips(), ['boho', 'slim']);
 });
