@@ -166,7 +166,20 @@ def catalog(vectors=None):
     }.items() if i in vectors for tag in tags]
     Startup.tag_category, Startup.item_tags, Startup.tag_items = Startup.build_tag_lookups(
         store.rows["Tags"], store.rows["Tagged_Clothing"])
+    Startup.gender_only_items = Startup.build_gender_lookups(store.rows["Clothing"])
     Startup.ready = True
+
+
+def set_genders(genders):
+    """Gives catalog items a stored item_gender and rebuilds the gender lookup from them."""
+    for row in store.rows["Clothing"]:
+        if row["item_id"] in genders:
+            row["item_gender"] = genders[row["item_id"]]
+    Startup.gender_only_items = Startup.build_gender_lookups(store.rows["Clothing"])
+
+
+# Items 1 and 2 are one product. Item 5 has no gender stored, like an unreviewed upload.
+GENDERED_CATALOG = {1: "men", 2: "men", 3: "women", 4: "unisex", 5: None, 6: "Women's"}
 
 
 class BackendTest(unittest.TestCase):

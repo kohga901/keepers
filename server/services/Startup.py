@@ -2,7 +2,7 @@
 Startup.py
 
 Builds the FAISS index on server boot by fetching embeddings from Supabase.
-Exposes `index`, `_item_ids`, `item_id_to_embedding`, `item_coordinates`, the tag lookups, and
+Exposes `index`, `_item_ids`, `item_id_to_embedding`, `item_coordinates`, the tag and gender lookups, and
 `EMBEDDING_DIM` for use by recommendation_service.py and clothes.py.
 
 initialize() is called once, in a background thread, from main.py's startup event.
@@ -65,6 +65,20 @@ tag_items: dict[str, int] = {}
 
 # tag → its category (e.g. "Jeans" → "category"), from the master Tags table.
 tag_category: dict[str, str] = {}
+
+# The genders the feed can be filtered by, as sent by the app.
+GENDERS = ("men", "women")
+
+# Words in Clothing.item_gender that mean an item is for one gender only. The scrapers store
+# "men", "women", "unisex" or "unknown", and admin uploads and item requests are freeform, so a
+# few spellings are accepted. Anything else (unisex, unknown, empty, null) counts as both genders.
+_GENDER_WORDS = {
+    "men": {"men", "mens", "men's", "man", "male", "m", "boy", "boys"},
+    "women": {"women", "womens", "women's", "woman", "female", "f", "w", "girl", "girls", "lady", "ladies"},
+}
+
+# gender -> the item_ids that are only for that gender, as a bitset. Unisex and unknown items are in neither.
+gender_only_items: dict[str, int] = {}
 
 # Mean embedding of the catalog, subtracted from every embedding.
 catalog_mean = None
@@ -255,21 +269,62 @@ def build_tag_lookups(
     return categories, {i: frozenset(t) for i, t in tags_of.items()}, items_of
 
 
-def resolve_filter(selected_tags: list[str]) -> set[int] | None:
+def normalize_gender(value: str | None) -> str | None:
     """
-    Works out which items satisfy a tag filter. Tags of the same category are
-    alternatives (OR), and different categories must all be satisfied (AND), so
-    ["Jeans", "Pants", "Black"] means (Jeans or Pants) and Black.
+    The one gender an item is for ("men" or "women"), or None if it is for both: unisex,
+    unknown, empty or anything unrecognised.
+
+    Example:  "Women's" -> "women",  "MEN" -> "men",  "unisex" -> None,  None -> None
+    """
+    word = (value or "").strip().lower()
+    return next((gender for gender, words in _GENDER_WORDS.items() if word in words), None)
+
+
+def build_gender_lookups(rows: list[dict]) -> dict[str, int]:
+    """
+    Turns rows of {"item_id": ..., "item_gender": ...} from the Clothing table into
+    gender -> bitset of the items that are only for that gender.
+    """
+    only: dict[str, int] = {gender: bitset.EMPTY for gender in GENDERS}
+    for row in rows:
+        gender = normalize_gender(row.get("item_gender"))
+        if gender is not None:
+            only[gender] = bitset.with_bit(only[gender], int(row["item_id"]))
+    return only
+
+
+def set_item_gender(item_id: int, gender: str | None) -> None:
+    """
+    Records a new or changed item's gender in the in-memory lookup, so the gender
+    filter treats it correctly without a server restart.
+    """
+    normalized = normalize_gender(gender)
+    with _index_lock:
+        for g in GENDERS:
+            mask = gender_only_items.get(g, bitset.EMPTY)
+            gender_only_items[g] = bitset.with_bit(mask, item_id) if g == normalized else bitset.without_bit(mask, item_id)
+
+
+def resolve_filter(selected_tags: list[str], gender: str | None = None) -> set[int] | None:
+    """
+    Works out which items satisfy a filter.
+
+    Tags of the same category are alternatives (OR), and different categories must
+    all be satisfied (AND), so ["Jeans", "Pants", "Black"] means (Jeans or Pants) and Black.
+
+    Gender is strict: "men" drops every item that is only for women, and "women" drops
+    every item that is only for men. Unisex and unknown items are for both, so they stay.
 
     Args:
-        selected_tags: The tags the user picked. An empty list means no filter.
+        selected_tags: The tags the user picked. An empty list means no tag filter.
+        gender:        "men", "women", or None for no gender filter.
 
     Returns:
-        The set of matching item_ids, or None if there is no filter. A tag that
+        The set of matching item_ids, or None if there is no filter at all. A tag that
         doesn't exist matches nothing.
     """
-    # No tags selected, so every item is allowed.
-    if not selected_tags:
+    # No tags and no gender, so every item is allowed.
+    if not selected_tags and gender is None:
         return None
 
     # Group the selected tags by category. A tag with no known category is its own group.
@@ -279,11 +334,20 @@ def resolve_filter(selected_tags: list[str]) -> set[int] | None:
 
     # Snapshot under the lock so an admin upload can't change the sets mid-read.
     with _index_lock:
-        # Items matching at least one tag of each group...
-        per_group = [bitset.union(tag_items.get(tag, bitset.EMPTY) for tag in tags) for tags in groups.values()]
+        if groups:
+            # Items matching at least one tag of each group, and then items matching every group.
+            per_group = [bitset.union(tag_items.get(tag, bitset.EMPTY) for tag in tags) for tags in groups.values()]
+            matched = bitset.intersection(per_group)
+        else:
+            # Gender only, so start from the whole catalog.
+            matched = bitset.from_ids(_item_ids or [])
 
-    # ...and then items matching every group.
-    return bitset.to_set(bitset.intersection(per_group))
+        # Drop the items that are only for the other gender.
+        if gender is not None:
+            other = bitset.union(mask for g, mask in gender_only_items.items() if g != gender)
+            matched &= ~other
+
+    return bitset.to_set(matched)
 
 
 def _fetch_tags() -> tuple[list[dict], list[dict]]:
@@ -303,6 +367,19 @@ def _fetch_tags() -> tuple[list[dict], list[dict]]:
     tag_rows = [row for page in supabase_fetch_all(tag_query) for row in page]
     tagged_rows = [row for page in supabase_fetch_all(tagged_query) for row in page]
     return tag_rows, tagged_rows
+
+
+def _fetch_genders() -> list[dict]:
+    """
+    DB function. Fetches every item's gender from the Clothing table.
+    """
+    # Imported here so this module can be used without Supabase credentials
+    # (see tools/simulate_recommendations.py).
+    from db import supabase, supabase_fetch_all
+
+    # SELECT item_id, item_gender FROM "Clothing" ORDER BY item_id
+    query = lambda: supabase.table("Clothing").select("item_id, item_gender").order("item_id")
+    return [row for page in supabase_fetch_all(query) for row in page]
 
 
 def add_item_tags(item_id: int, tags: list[str]) -> None:
@@ -341,7 +418,7 @@ def set_item_tags(item_id: int, tags: list[str]) -> None:
 
 def initialize():
     global index, _item_ids, item_id_to_embedding, item_coordinates, catalog_mean, duplicate_groups, ready
-    global item_tags, tag_items, tag_category
+    global item_tags, tag_items, tag_category, gender_only_items
 
     try:
         # Fetch all embeddings from Supabase.
@@ -378,6 +455,16 @@ def initialize():
             log.exception("Failed to load tags, filters will match nothing")
             categories, tags_of, items_of = {}, {}, {}
 
+        # Load each item's gender, for the gender filter. Without it every item counts as
+        # unisex, so the filter shows everything rather than nothing.
+        try:
+            genders = build_gender_lookups(_fetch_genders())
+            log.info("Loaded genders: %d men-only, %d women-only items",
+                     *(len(bitset.to_set(genders[g])) for g in GENDERS))
+        except Exception:
+            log.exception("Failed to load item genders, the gender filter will show every item")
+            genders = {g: bitset.EMPTY for g in GENDERS}
+
         # Set the global variables, with ready last so nothing is read half-built.
         _item_ids = item_ids_local
         item_id_to_embedding = mapping
@@ -387,6 +474,7 @@ def initialize():
         tag_category = categories
         item_tags = tags_of
         tag_items = items_of
+        gender_only_items = genders
         index = idx
         ready = True
         log.info("Startup complete: index has %d items, %d have map coordinates", idx.ntotal, len(coordinates))

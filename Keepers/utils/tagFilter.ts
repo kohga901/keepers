@@ -7,6 +7,8 @@
  * Date: 2026-10-19
  */
 
+import type { GenderFilter } from './genderFilter';
+
 export type Tag = {
   Tag: string;
   Category: string;
@@ -49,9 +51,61 @@ export const groupByCategory = (tags: readonly Tag[]): readonly TagGroup[] => {
     }));
 };
 
+// Categories shown first in the filter sheet, right below Gender, in this order. The rest follow by name.
+export const PINNED_CATEGORIES: readonly string[] = ['style'];
+
+// Moves the pinned categories to the front, keeping every other group in its existing order.
+// Category names are matched without regard to case. Nothing is mutated.
+//
+// Example:  [color, fit, style]  →  [style, color, fit]
+export const pinCategories = (
+  groups: readonly TagGroup[],
+  pinned: readonly string[] = PINNED_CATEGORIES,
+): readonly TagGroup[] => {
+  const rank = (group: TagGroup) => {
+    const i = pinned.findIndex((name) => name.toLowerCase() === group.category.toLowerCase());
+    return i === -1 ? pinned.length : i;
+  };
+  // sort() is stable, so groups with the same rank keep their order.
+  return [...groups].sort((a, b) => rank(a) - rank(b));
+};
+
+// The tag groups that start open when the filter sheet opens: the pinned ones (Style), plus any
+// group that already has a picked tag, so a choice is never hidden. Every other group starts folded.
+export const initiallyOpenCategories = (
+  groups: readonly TagGroup[],
+  selected: readonly string[],
+  pinned: readonly string[] = PINNED_CATEGORIES,
+): readonly string[] =>
+  groups
+    .filter(({ category, tags }) =>
+      pinned.some((name) => name.toLowerCase() === category.toLowerCase()) ||
+      tags.some(({ Tag }) => selected.includes(Tag)))
+    .map(({ category }) => category);
+
+// How many of a group's tags are picked, for the count on a folded group's header.
+export const selectedInGroup = (group: TagGroup, selected: readonly string[]): number =>
+  group.tags.filter(({ Tag }) => selected.includes(Tag)).length;
+
 // Two selections are the same filter if they hold the same tags, in any order.
 export const sameSelection = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((tag) => b.includes(tag));
+
+// Everything the swiper's filter sheet picks: tags (alternatives within a category) and a strict gender.
+export type FeedFilter = {
+  tags: readonly string[];
+  gender: GenderFilter;
+};
+
+export const NO_FILTER: FeedFilter = { tags: [], gender: null };
+
+// Two filters are the same if they pick the same gender and the same tags, in any order.
+export const sameFilter = (a: FeedFilter, b: FeedFilter): boolean =>
+  a.gender === b.gender && sameSelection(a.tags, b.tags);
+
+// How many choices the filter holds, for the badge on the filter button. A gender counts as one.
+export const activeFilterCount = (filter: FeedFilter): number =>
+  filter.tags.length + (filter.gender === null ? 0 : 1);
 
 // What the deck should say when it has no cards left.
 export const emptyDeckMessage = (filterActive: boolean, loadFailed: boolean): string =>
