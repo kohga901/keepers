@@ -290,6 +290,32 @@ def get_recommendations(
     return _fill_results(pools, n, batch_size, explore_boost, sources)
 
 
+def get_style_matches(
+    pref_vec: np.ndarray,
+    seen_item_ids: set[int] | list[int],
+    n: int,
+    allowed_ids: set[int] | None = None,
+) -> list[int]:
+    """
+    Returns up to n unseen item_ids that sit closest to the user's taste, with no
+    exploration mixed in. Used by the style recap to show new pieces that match what
+    the user already likes. MMR keeps the picks from being near-copies of each other.
+
+    Args:
+        pref_vec:       1D numpy array of shape (512,). The user's preference vector.
+        seen_item_ids:  item_ids to leave out (swiped on or already in the user's feed).
+        n:              number of items to return.
+        allowed_ids:    if given, only these item_ids may be returned (e.g. a gender filter).
+
+    Returns:
+        item_ids, best match first.
+    """
+    pref = np.array(pref_vec, dtype=np.float32).reshape(1, EMBEDDING_DIM)
+    faiss.normalize_L2(pref)
+    _, _, pool, cand_vecs = _snapshot(pref, set(seen_item_ids), allowed_ids)
+    return [pool[j] for j in _mmr_select(cand_vecs, pref[0], n, MMR_LAMBDA)]
+
+
 def _eligible_mask(item_ids: np.ndarray, seen_set: set[int], allowed_ids: set[int] | None) -> np.ndarray:
     """
     Boolean per catalog row: True if the item is unseen and, when a tag filter is

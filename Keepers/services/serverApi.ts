@@ -12,6 +12,7 @@ import { getClothing } from './dataServices';
 import { matchesGender, type GenderFilter } from '../utils/genderFilter';
 import { matchesPrice, type PriceRange } from '../utils/priceRange';
 import type { Tag } from '../utils/tagFilter';
+import type { ClothingRow } from '../models/Items';
 
 export const SERVER_BASE_URL = process.env.EXPO_PUBLIC_SERVER_URL || 'https://keepers-fu6r.onrender.com';
 
@@ -92,6 +93,57 @@ export const getRecommendationsFromServer = async (
   } catch (error) {
     console.log('Error → fallback', error);
     return await fallback();
+  }
+};
+
+// A new piece picked for the style recap because it sits close to the user's taste.
+export type StylePick = {
+  id: string;
+  name: string;
+  imageUrl: string;
+  itemUrl: string;
+  price: string | null;
+  tags: string[];
+};
+
+// New, unseen items that match the user's style, for the style recap. Read-only on the server,
+// so these can still show up in the feed later. Any failure just means no picks this time.
+export const getStylePicksFromServer = async (
+  n: number,
+  gender: GenderFilter = null,
+  signal?: AbortSignal,
+): Promise<StylePick[]> => {
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user || !SERVER_BASE_URL) return [];
+
+  try {
+    const response = await fetch(`${SERVER_BASE_URL}/clothes/style-picks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userData.user.id, n, ...(gender === null ? {} : { gender }) }),
+      signal,
+    });
+    if (!response.ok) {
+      console.log(`Style picks unavailable (${explainServerFailure(response.status)})`);
+      return [];
+    }
+
+    const result = await response.json();
+    const rows: (ClothingRow & { item_tags?: string[] | null })[] = Array.isArray(result.recommendations) ? result.recommendations : [];
+    // Without a picture and a store link there is nothing to show or shop.
+    return rows
+      .filter((row) => row.item_img && row.item_web_listing)
+      .map((row) => ({
+        id: String(row.item_id),
+        name: row.item_name,
+        imageUrl: row.item_img,
+        itemUrl: row.item_web_listing,
+        price: row.item_price || null,
+        tags: row.item_tags ?? [],
+      }));
+  } catch (error) {
+    if (!signal?.aborted) console.log('Could not load style picks', error);
+    return [];
   }
 };
 

@@ -80,6 +80,30 @@ class ClothesApiTests(BackendTest):
         pricey = [i["item_id"] for i in self.recommend(user="bob", min_price=100).json()["recommendations"]]
         self.assertEqual(pricey, [4])
 
+    def test_style_picks_are_new_closest_matches_and_leave_the_feed_untouched(self):
+        self.react("Likes", "alice", 1)
+        self.react("Dislikes", "alice", 6)
+        response = self.client.post("/clothes/style-picks", json={"user_id": "alice", "n": 2})
+        self.assertEqual(response.status_code, 200)
+        picks = [i["item_id"] for i in response.json()["recommendations"]]
+        # 3 is nearest to the liked item; 1's copy (2) and the swiped items are never picked.
+        self.assertEqual(picks[0], 3)
+        self.assertEqual(len(picks), 2)
+        self.assertFalse({1, 2, 6} & set(picks))
+        self.assertEqual(response.json()["recommendations"][0]["item_tags"], ["black", "pants"])
+        # Read-only: the picks can still be served in the feed.
+        feed = {i["item_id"] for i in self.recommend().json()["recommendations"]}
+        self.assertTrue(set(picks) <= feed)
+
+    def test_style_picks_need_likes_and_respect_gender(self):
+        self.assertEqual(self.client.post("/clothes/style-picks", json={"user_id": "alice"}).json(),
+                         {"recommendations": []})
+        set_genders(GENDERED_CATALOG)
+        self.react("Likes", "bob", 1)
+        picks = self.client.post("/clothes/style-picks", json={"user_id": "bob", "gender": "men"}).json()
+        self.assertLessEqual({i["item_id"] for i in picks["recommendations"]}, {4, 5})
+        self.assertEqual(self.client.post("/clothes/style-picks", json={"user_id": "bob", "n": 0}).status_code, 422)
+
     def test_negative_prices_are_rejected(self):
         self.assertEqual(self.recommend(min_price=-1).status_code, 422)
         self.assertEqual(self.recommend(max_price=-5).status_code, 422)

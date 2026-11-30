@@ -47,6 +47,10 @@ export const fontAssets = {
   PublicSans_800ExtraBold_Italic,
   PublicSans_900Black,
   PublicSans_900Black_Italic,
+  // Serif display faces for editorial headings (e.g. the style recap).
+  GeorgiaProBold: require('../assets/fonts/GeorgiaPro-Bold.ttf'),
+  GeorgiaProItalic: require('../assets/fonts/GeorgiaPro-Italic.ttf'),
+  GeorgiaProBoldItalic: require('../assets/fonts/GeorgiaPro-BoldItalic.ttf'),
 };
 
 export const Fonts = {
