@@ -174,6 +174,7 @@ def upload_items(req: UploadRequest) -> UploadResponse:
             _tag_clothing_item(item_id, item.item_tags)
             Startup.add_item_tags(item_id, item.item_tags)
             Startup.set_item_gender(item_id, item.item_gender)
+            Startup.set_item_price(item_id, item.item_price)
 
             # 5. Make it immediately recommendable.
             Startup.add_item_embedding(item_id, raw_embedding)

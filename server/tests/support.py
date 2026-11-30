@@ -167,6 +167,7 @@ def catalog(vectors=None):
     Startup.tag_category, Startup.item_tags, Startup.tag_items = Startup.build_tag_lookups(
         store.rows["Tags"], store.rows["Tagged_Clothing"])
     Startup.gender_only_items = Startup.build_gender_lookups(store.rows["Clothing"])
+    Startup.item_prices = Startup.build_price_lookup(store.rows["Clothing"])
     Startup.ready = True
 
 
@@ -176,6 +177,18 @@ def set_genders(genders):
         if row["item_id"] in genders:
             row["item_gender"] = genders[row["item_id"]]
     Startup.gender_only_items = Startup.build_gender_lookups(store.rows["Clothing"])
+
+
+def set_prices(prices):
+    """Gives catalog items a stored item_price and rebuilds the price lookup from them."""
+    for row in store.rows["Clothing"]:
+        if row["item_id"] in prices:
+            row["item_price"] = prices[row["item_id"]]
+    Startup.item_prices = Startup.build_price_lookup(store.rows["Clothing"])
+
+
+# Items 1 and 2 are one product, so they share a price. 5 has no price and 6 a range, so neither can be read.
+PRICED_CATALOG = {1: "$15.00", 2: "$15.00", 3: "$45.99", 4: "$1,250", 5: None, 6: "$20 - $30"}
 
 
 # Items 1 and 2 are one product. Item 5 has no gender stored, like an unreviewed upload.
