@@ -10,6 +10,7 @@
 import { supabase } from '../utils/supabase';
 import { getClothing } from './dataServices';
 import { matchesGender, type GenderFilter } from '../utils/genderFilter';
+import { matchesPrice, type PriceRange } from '../utils/priceRange';
 import type { Tag } from '../utils/tagFilter';
 
 export const SERVER_BASE_URL = process.env.EXPO_PUBLIC_SERVER_URL || 'https://keepers-fu6r.onrender.com';
@@ -21,20 +22,23 @@ type SwipePayload = {
 };
 
 // What to show when the server can't answer. The unfiltered catalog would ignore a tag filter,
-// so while one is active the answer is "nothing" instead. A gender filter is applied here, since
-// each catalog row carries its gender.
-const fallbackItems = async (categories: readonly string[], gender: GenderFilter = null) => {
+// so while one is active the answer is "nothing" instead. Gender and price filters are applied here,
+// since each catalog row carries its gender and price.
+const fallbackItems = async (categories: readonly string[], gender: GenderFilter = null, price: PriceRange | null = null) => {
   if (categories.length > 0) return [];
   const items = await getClothing();
-  return gender === null ? items : items?.filter((item) => matchesGender(item.item_gender, gender));
+  return gender === null && price === null
+    ? items
+    : items?.filter((item) => matchesGender(item.item_gender, gender) && matchesPrice(item.item_price, price));
 };
 
 export const getRecommendationsFromServer = async (
   n: number,
   categories: readonly string[] = [],
   gender: GenderFilter = null,
+  price: PriceRange | null = null,
 ) => {
-  const fallback = () => fallbackItems(categories, gender);
+  const fallback = () => fallbackItems(categories, gender, price);
   const { data: userData, error: userError } = await supabase.auth.getUser();
 
   if (userError || !userData.user) {
@@ -48,6 +52,8 @@ export const getRecommendationsFromServer = async (
     categories,
     // Only sent when set, so a request without one is exactly what it was before.
     ...(gender === null ? {} : { gender }),
+    // Price range in USD. No max_price means "and up".
+    ...(price === null ? {} : { min_price: price.min, ...(price.max === null ? {} : { max_price: price.max }) }),
   };
 
   // if server URL not set

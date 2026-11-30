@@ -1,9 +1,9 @@
 /**
  * File: TagFilter.tsx
  * Description: Filter button (shown in the header) and filter sheet for the swiper. The sheet picks a
- *              gender (Any / Men / Women) and tags. It edits a draft and reports it through `onChange`
- *              once, when it closes, so changing several choices costs one reload of the feed
- *              instead of one per choice. Tag groups fold from their header to keep the sheet short:
+ *              gender (Any / Men / Women), a price range (two-knob slider, see PriceRangeSlider) and
+ *              tags. It edits a draft and reports it through `onChange` once, when it closes, so
+ *              changing several choices costs one reload of the feed instead of one per choice. Tag groups fold from their header to keep the sheet short:
  *              Style and any group with a picked tag start open, the rest start folded.
  * Author: Derek Tinoco
  * Date: 2026-10-19
@@ -26,6 +26,7 @@ import {
   type FeedFilter,
   type Tag,
 } from '../utils/tagFilter';
+import { PriceRangeSlider } from './PriceRangeSlider';
 import { Text } from './Text';
 
 type Props = {
@@ -111,6 +112,15 @@ export const TagFilter: React.FC<Props> = ({ tags, filter, onChange }) => {
                   })}
                 </View>
                 <Text style={[styles.hint, { color: theme.mutedText }]}>Unisex pieces show under both.</Text>
+              </View>
+
+              <View style={styles.group}>
+                <Text style={[styles.groupTitle, { color: theme.mutedText }]}>Price</Text>
+                <PriceRangeSlider value={draft.price} onChange={(price) => setDraft((d) => ({ ...d, price }))} />
+                {/* Always laid out, so the sheet doesn't grow (and move the knob under your finger) when a range is first set. */}
+                <Text style={[styles.hint, { color: theme.mutedText, opacity: draft.price ? 1 : 0 }]}>
+                  Pieces without a listed price are hidden.
+                </Text>
               </View>
 
               {tags.length === 0 && <Text style={{ color: theme.mutedText }}>No other filters available.</Text>}
