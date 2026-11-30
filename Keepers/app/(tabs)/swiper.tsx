@@ -91,7 +91,6 @@ const App: React.FC = () => {
   // The card whose "Why this?" sheet is open, and where it sits in the deck.
   const [reasonItem, setReasonItem] = useState<Item | null>(null);
   const reasonCardIndex = useRef<number | null>(null);
-  const { showPriceAsTier } = usePriceDisplay();
   const { theme } = useAppTheme();
 
   // Deck refill state. Only one recommendations request runs at a time; callers share it.
@@ -394,7 +393,7 @@ const App: React.FC = () => {
   if (!isAuthenticated) {
     return (
       <View style={styles.messageContainer}>
-        <Text style={styles.messageText}>Please sign in to view your style feed.</Text>
+        <Text style={[styles.messageText, { color: theme.text }]}>Please sign in to view your style feed.</Text>
       </View>
     );
   }
@@ -403,7 +402,7 @@ const App: React.FC = () => {
     <View style={styles.container}>
       {outOfCards ? (
         <View style={styles.messageContainer}>
-          <Text style={styles.messageText}>
+          <Text style={[styles.messageText, { color: theme.text }]}>
             {emptyDeckMessage(activeFilterCount(filter) > 0, refreshFailed)}
           </Text>
           <Pressable
@@ -432,7 +431,7 @@ const App: React.FC = () => {
           renderCard={(card: Item, cardIndex: number) => {
             if (!card) return null;
             return (
-             <View style={styles.card}>
+             <CardFrame>
               <View style={styles.imagePlaceholder}>
                 <Image
                   draggable={false}
@@ -445,10 +444,8 @@ const App: React.FC = () => {
               </View>
               <View style={styles.cardInfo}>
                 <View style={styles.cardDetails}>
-                  <Text numberOfLines={2} style={styles.cardName}>{card.name}</Text>
-                  <Text style={[styles.cardPrice, { color: theme.accentBrown }]}>
-                    {showPriceAsTier ? getPriceTierSymbol(card.price) : card.price}
-                  </Text>
+                  <CardName name={card.name} />
+                  <CardPrice price={card.price} />
                 </View>
                 <Pressable
                   accessibilityHint="Searches for shopping options for this item"
@@ -481,7 +478,7 @@ const App: React.FC = () => {
                 </Pressable>
               )}
               {card.trending && <TrendingBadge style={styles.trendingBadge} />}
-            </View>
+            </CardFrame>
             );
           }}
           onSwiped={async (index: number) => {
@@ -581,6 +578,32 @@ const App: React.FC = () => {
 
 export default App;
 
+// The deck only re-renders cards when `cards` changes, so these card pieces read the setting and
+// theme themselves to pick up changes from the Settings tab or a system light/dark switch.
+function CardFrame({ children }: { children: React.ReactNode }) {
+  const { theme } = useAppTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      {children}
+    </View>
+  );
+}
+
+function CardName({ name }: { name: string }) {
+  const { theme } = useAppTheme();
+  return <Text numberOfLines={2} style={[styles.cardName, { color: theme.text }]}>{name}</Text>;
+}
+
+function CardPrice({ price }: { price: string }) {
+  const { showPriceAsTier } = usePriceDisplay();
+  const { theme } = useAppTheme();
+  return (
+    <Text style={[styles.cardPrice, { color: theme.accentBrown }]}>
+      {showPriceAsTier ? getPriceTierSymbol(price) : price}
+    </Text>
+  );
+}
+
 const blurhash =
   '|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQM{M|azj[azf6fQfQfQIpWXofj[ayj[j[fQayWCoeoeaya}j[ayfQa{oLj?j[WVj[ayayj[fQoff7azayj[ayj[j[ayofayayayj[fQj[ayayj[ayfjj[j[ayjuayj[';
 
@@ -622,7 +645,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     textAlign: 'center',
-    color: '#1A1A1A',
   },
   refreshButton: {
     width: 64,
@@ -698,8 +720,6 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E8E8E8",
-    backgroundColor: "white",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
@@ -740,7 +760,6 @@ const styles = StyleSheet.create({
   cardName: {
     fontSize: 20,
     fontWeight: "600",
-    color: "#1A1A1A",
   },
   cardPrice: {
     fontSize: 18,

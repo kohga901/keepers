@@ -17,7 +17,6 @@ import {
   type ItemRequestStatus,
 } from '../services/serverApi';
 
-const DANGER = '#C0392B';
 const APPROVED = '#2E8B57';
 
 const STATUS_DISPLAY: Record<ItemRequestStatus, { icon: 'checkmark-circle' | 'time-outline' | 'close-circle'; label: string }> = {
@@ -90,7 +89,7 @@ export function ItemRequests() {
 
   const inputStyle = [styles.input, { borderColor: theme.border, color: theme.text }];
   const statusColor = (status: ItemRequestStatus) =>
-    status === 'approved' ? APPROVED : status === 'rejected' ? DANGER : theme.mutedText;
+    status === 'approved' ? APPROVED : status === 'rejected' ? theme.danger : theme.mutedText;
 
   return (
     <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -172,7 +171,7 @@ export function ItemRequests() {
       )}
 
       {message && (
-        <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: message.ok ? APPROVED : DANGER }]}>
+        <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: message.ok ? APPROVED : theme.danger }]}>
           {message.text}
         </Text>
       )}
@@ -200,7 +199,7 @@ export function ItemRequests() {
         </View>
       )}
 
-      {loadError && <Text style={[styles.hint, { color: DANGER }]}>{loadError}</Text>}
+      {loadError && <Text style={[styles.hint, { color: theme.danger }]}>{loadError}</Text>}
     </View>
   );
 }

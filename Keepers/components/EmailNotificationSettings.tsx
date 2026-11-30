@@ -54,7 +54,7 @@ export function EmailNotificationSettings() {
         accessibilityLabel="Price alert emails" accessibilityState={{ busy }}
         onValueChange={value => void toggle(value)} />
     </View>
-    {error && <Text accessibilityRole="alert" style={[styles.hint, { color: '#9B341C' }]}>
+    {error && <Text accessibilityRole="alert" style={[styles.hint, { color: theme.danger }]}>
       {enabled === null ? 'Could not load your email preference.' : 'Could not confirm your email preference was saved.'} Check your connection and try again.
     </Text>}
     {error && enabled === null && <Pressable accessibilityRole="button" onPress={() => { setBusy(true); setError(false); void load(); }} style={styles.retry}>

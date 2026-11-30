@@ -13,6 +13,7 @@ import type { User } from '@supabase/supabase-js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePriceDisplay } from '../../contexts/PriceDisplayContext';
+import { THEME_PREFERENCES, useThemePreference } from '../../contexts/ThemePreferenceContext';
 import { useTutorial } from '../../contexts/TutorialContext';
 import { clearHistoryOnServer, type ClearHistoryScope } from '../../services/serverApi';
 import { ItemRequests } from '../../components/ItemRequests';
@@ -66,6 +67,7 @@ export default function Settings() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
   const { showPriceAsTier, setShowPriceAsTier } = usePriceDisplay();
+  const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
   const [showRangeGuide, setShowRangeGuide] = useState(false);
   const { showTutorial } = useTutorial();
   const [showClearOptions, setShowClearOptions] = useState(false);
@@ -165,6 +167,42 @@ export default function Settings() {
           },
         ]}
       >
+        <Text style={[styles.title, { color: theme.text }]}>Appearance</Text>
+        <Text style={[styles.label, { color: theme.text }]}>Theme</Text>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Theme" style={[styles.segmented, { borderColor: theme.border }]}>
+          {THEME_PREFERENCES.map(({ value, label }) => {
+            const selected = themePreference === value;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                onPress={() => setThemePreference(value)}
+                style={({ pressed }) => [
+                  styles.segment,
+                  selected && { backgroundColor: theme.primary },
+                  pressed && !selected && { opacity: 0.7 },
+                ]}
+              >
+                <Text style={[styles.segmentText, { color: selected ? '#0F1418' : theme.text }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={[styles.hint, { color: theme.mutedText }]}>
+          System follows your device’s light or dark setting.
+        </Text>
+      </View>
+
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+          },
+        ]}
+      >
         <Text style={[styles.title, { color: theme.text }]}>Pricing</Text>
 
         <View style={styles.settingRow}>
@@ -174,7 +212,16 @@ export default function Settings() {
               Turn off to see exact prices instead.
             </Text>
           </View>
-          <Switch value={showPriceAsTier} onValueChange={setShowPriceAsTier} />
+          <Switch
+            value={showPriceAsTier}
+            onValueChange={setShowPriceAsTier}
+            // Explicit colors: the platform default off-track is near-transparent and the thumb is white,
+            // so the switch disappears against the white card.
+            trackColor={{ false: theme.border, true: theme.primary }}
+            thumbColor="#FFFFFF"
+            ios_backgroundColor={theme.border}
+            style={styles.switch}
+          />
         </View>
 
         <Pressable onPress={() => setShowRangeGuide((prev) => !prev)}>
@@ -304,13 +351,13 @@ export default function Settings() {
                 onPress={() => void handleClear(scope)}
                 style={({ pressed }) => [
                   styles.dropdownButton,
-                  { borderColor: DANGER, opacity: pressed || clearing !== null ? 0.7 : 1 },
+                  { borderColor: theme.danger, opacity: pressed || clearing !== null ? 0.7 : 1 },
                 ]}
               >
                 {clearing === scope ? (
-                  <ActivityIndicator color={DANGER} />
+                  <ActivityIndicator color={theme.danger} />
                 ) : (
-                  <Text style={[styles.dropdownButtonText, { color: DANGER }]}>
+                  <Text style={[styles.dropdownButtonText, { color: theme.danger }]}>
                     {scope === 'liked' ? 'Clear Liked Items' : 'Clear Disliked Items'}
                   </Text>
                 )}
@@ -320,7 +367,7 @@ export default function Settings() {
         )}
 
         {clearStatus && (
-          <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: clearStatus.ok ? theme.primary : DANGER }]}>
+          <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: clearStatus.ok ? theme.primary : theme.danger }]}>
             {clearStatus.message}
           </Text>
         )}
@@ -382,9 +429,30 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  switch: {
+    flexShrink: 0,
+  },
   hint: {
     fontSize: 12,
     fontWeight: '400',
+  },
+  segmented: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 3,
+    gap: 3,
+  },
+  segment: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   guideToggle: {
     marginTop: 14,

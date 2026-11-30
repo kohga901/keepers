@@ -48,7 +48,7 @@ export function useLoop(duration: number, pause = 500) {
 function MockCard({ label = 'Linen Overshirt', price = '$$' }: { label?: string; price?: string }) {
   const { theme } = useAppTheme();
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <View style={[styles.cardImage, { backgroundColor: theme.border }]}>
         <Ionicons name="shirt" size={56} color={theme.primary} />
       </View>
@@ -175,7 +175,7 @@ export function FindItDemo() {
         {/* Short name so the Find it button doesn't cover it on the small card. */}
         <MockCard label="Overshirt" />
         <Animated.View
-          style={[styles.findButton, { backgroundColor: theme.text, transform: [{ scale: buttonScale }] }]}
+          style={[styles.findButton, { backgroundColor: theme.emphasis, transform: [{ scale: buttonScale }] }]}
         >
           <Ionicons name="search" color="#FFFFFF" size={13} />
           <Text style={styles.findButtonText}>Find it</Text>
@@ -330,8 +330,6 @@ const styles = StyleSheet.create({
     height: CARD_HEIGHT,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8E8E8',
-    backgroundColor: 'white',
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },

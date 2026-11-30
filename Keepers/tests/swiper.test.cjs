@@ -292,7 +292,7 @@ test('trending badge edge cases: odd flags and counts, several flags, other badg
     assert.deepEqual(plain(ids), ['1', '2', '3', '4', '5', '6', '7', '8', '9'], platform);
     // Each badge still renders next to the Why button and the requested badge, which keep working.
     assert.ok(has(6, badge) && has(6, (n) => n.props.accessibilityLabel === 'Why am I seeing this?'), platform);
-    assert.ok(has(7, badge) && has(7, (n) => n.props.style === undefined ? false : JSON.stringify(n.props.children).includes('You requested this')), platform);
+    assert.ok(has(7, badge) && has(7, (n) => n.props.style === undefined ? false : (JSON.stringify(n.props.children) ?? '').includes('You requested this')), platform);
     assert.equal(has(8, badge), false, platform);
 
     // A card the deck has already removed renders nothing, as before.
