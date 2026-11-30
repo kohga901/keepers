@@ -4,7 +4,8 @@ from unittest.mock import patch
 import faiss
 import numpy as np
 
-from tests.support import GENDERED_CATALOG, BackendTest, Startup, catalog, recommendations as rec, set_genders, store, vector
+from tests.support import (GENDERED_CATALOG, PRICED_CATALOG, BackendTest, Startup, catalog, recommendations as rec,
+                           set_genders, set_prices, store, vector)
 
 
 class PreferenceTests(BackendTest):
@@ -206,6 +207,60 @@ class GenderFilterTests(BackendTest):
             Startup.initialize()
         self.assertTrue(Startup.ready)
         self.assertEqual(Startup.resolve_filter([], "men"), {1, 3, 5})
+
+
+class PriceFilterTests(BackendTest):
+    def setUp(self):
+        super().setUp()
+        set_prices(PRICED_CATALOG)
+
+    def test_only_plain_usd_prices_are_read(self):
+        cases = {"$14.99": 14.99, "14.99": 14.99, " $40 ": 40.0, "$1,250.00": 1250.0, "USD 40": 40.0,
+                 "": None, None: None, "$20 - $30": None, "€40": None, "free": None, "$1,25": None}
+        for stored, expected in cases.items():
+            with self.subTest(stored=stored):
+                self.assertEqual(Startup.parse_price(stored), expected)
+
+    def test_a_price_range_keeps_items_inside_it_and_drops_unreadable_prices(self):
+        self.assertEqual(Startup.resolve_filter([], None, 0, 30), {1, 2})
+        self.assertEqual(Startup.resolve_filter([], None, 15, 45.99), {1, 2, 3})
+        self.assertEqual(Startup.resolve_filter([], None, 100, None), {4})
+        self.assertEqual(Startup.resolve_filter([], None, None, 50), {1, 2, 3})
+        self.assertEqual(Startup.resolve_filter([], None, 0, None), {1, 2, 3, 4})
+        self.assertIsNone(Startup.resolve_filter([], None, None, None))
+
+    def test_price_narrows_tags_and_gender(self):
+        set_genders(GENDERED_CATALOG)
+        # pants = 3, 5, 6 and shirt = 1, 2, 4. Men: 1, 2, 4, 5.
+        self.assertEqual(Startup.resolve_filter(["pants"], None, 0, 100), {3})
+        self.assertEqual(Startup.resolve_filter(["shirt"], "men", 0, 20), {1, 2})
+        self.assertEqual(Startup.resolve_filter([], "women", 0, 100), {3})
+
+    def test_live_price_changes_apply_without_a_restart(self):
+        Startup.set_item_price(5, "$25")
+        self.assertIn(5, Startup.resolve_filter([], None, 20, 30))
+        Startup.set_item_price(5, None)
+        self.assertNotIn(5, Startup.resolve_filter([], None, 0, None))
+
+    def test_startup_price_failure_ignores_the_price_filter_instead_of_hiding_everything(self):
+        Startup.ready = False
+        raw = np.stack([vector(1), vector(0, 1), vector(-1)])
+        with patch.object(Startup, "_fetch_embeddings", return_value=([1, 3, 5], raw)), \
+                patch.object(Startup, "_fetch_genders", side_effect=RuntimeError("clothing unavailable")), \
+                self.assertLogs("services.Startup", level="ERROR"):
+            Startup.initialize()
+        self.assertTrue(Startup.ready)
+        self.assertIsNone(Startup.item_prices)
+        self.assertIsNone(Startup.resolve_filter([], None, 0, 30))
+
+    def test_startup_loads_prices_from_the_clothing_table(self):
+        Startup.ready = False
+        Startup.item_prices = None
+        raw = np.stack([vector(1), vector(0, 1), vector(-1)])
+        with patch.object(Startup, "_fetch_embeddings", return_value=([1, 3, 5], raw)):
+            Startup.initialize()
+        self.assertEqual(Startup.resolve_filter([], None, 0, 30), {1})
+        self.assertEqual(Startup.resolve_filter([], None, 40, 50), {3})
 
 
 if __name__ == "__main__":

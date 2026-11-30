@@ -5,7 +5,8 @@ Defines the API routes for clothing-related operations in the Keepers app.
 
 Endpoints:
     - POST /clothes/swipe           — record a like or dislike swipe for a clothing item
-    - POST /clothes/recommendations — return personalised recommendations based on the user's preference vector, optionally filtered by tags and gender
+    - POST /clothes/recommendations — return personalised recommendations based on the user's preference vector, optionally filtered by tags, gender and price range
+    - POST /clothes/style-picks     — return new, unseen items closest to the user's taste for the style recap (read-only: nothing is marked served)
     - GET  /clothes/tags            — list the tags (with category) recommendations can be filtered by
     - GET    /clothes/liked/{user_id}              — list the items a user has liked
     - GET    /clothes/disliked/{user_id}           — list the items a user has disliked
@@ -25,7 +26,8 @@ import numpy as np
 from db import supabase, supabase_execute as _supabase_execute
 from services import Startup, trending_service, user_state
 from services.explanation_service import explain_batch
-from services.recommendation_service import compute_pref_vec, estimate_coordinates, filtered_like_share, get_recommendations
+from services.recommendation_service import (compute_pref_vec, estimate_coordinates, filtered_like_share,
+                                             get_recommendations, get_style_matches)
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +51,17 @@ class RecommendationRequest(BaseModel):
     categories: list[str] = Field(default_factory=list)
     # Strict gender filter: "men" or "women" leaves out items only for the other gender.
     # Unisex and unknown items count as both, so they show under either. None means no filter.
+    gender: Literal["men", "women"] | None = None
+    # Price range in USD, both ends inclusive. None means no limit on that end. Items without a
+    # readable price are left out while either end is set.
+    min_price: float | None = Field(default=None, ge=0)
+    max_price: float | None = Field(default=None, ge=0)
+
+
+class StylePicksRequest(BaseModel):
+    user_id: str
+    n: int = Field(default=6, ge=1, le=24)
+    # Same strict gender filter as RecommendationRequest.
     gender: Literal["men", "women"] | None = None
 
 
@@ -406,8 +419,8 @@ def recommendations(req: RecommendationRequest, background_tasks: BackgroundTask
         # Number of items the client asked for.
         n = req.n
 
-        # Items allowed by the tag and gender filters, or None if there is no filter.
-        allowed_ids = Startup.resolve_filter(req.categories, req.gender)
+        # Items allowed by the tag, gender and price filters, or None if there is no filter.
+        allowed_ids = Startup.resolve_filter(req.categories, req.gender, req.min_price, req.max_price)
 
         # Build the pref_vec of the user from their swipe history.
         pref_vec = compute_pref_vec(liked_ids, disliked_ids)
@@ -490,6 +503,36 @@ def recommendations(req: RecommendationRequest, background_tasks: BackgroundTask
              (time.perf_counter() - started) * 1000)
 
     # Send HTTP POST response to client.
+    return RecommendationResponse(recommendations=items)
+
+@router.post("/style-picks")
+def style_picks(req: StylePicksRequest) -> RecommendationResponse:
+    """
+    New pieces that match the user's taste, for the style recap.
+
+    Unlike /recommendations this is read-only: nothing is marked as served, so these
+    items can still turn up in the user's feed later. Items the user has swiped on or
+    already has in their feed are left out, so every pick is new to them.
+    """
+    # If the server is still warming up, return a 503 Service Unavailable error.
+    if not Startup.ready:
+        raise HTTPException(status_code=503, detail="Server still warming up, try again shortly")
+
+    liked_ids, disliked_ids, excluded_ids = user_state.snapshot(req.user_id)
+
+    # Without likes there is no style to match yet.
+    pref_vec = compute_pref_vec(liked_ids, disliked_ids) if liked_ids else None
+    if pref_vec is None or not np.any(pref_vec):
+        return RecommendationResponse(recommendations=[])
+
+    # Ask for extra so dropping copies of one product still leaves n items.
+    allowed_ids = Startup.resolve_filter([], req.gender)
+    ids = Startup.drop_duplicates(get_style_matches(pref_vec, excluded_ids, req.n * 2, allowed_ids))[:req.n]
+    items = _fetch_clothing_items(ids) if ids else []
+    for item in items:
+        item["item_tags"] = sorted(Startup.item_tags.get(item["item_id"], ()))
+
+    log.info("style picks user=%s sent=%d/%d", req.user_id, len(items), req.n)
     return RecommendationResponse(recommendations=items)
 
 @router.get("/tags")

@@ -2,7 +2,7 @@
 Startup.py
 
 Builds the FAISS index on server boot by fetching embeddings from Supabase.
-Exposes `index`, `_item_ids`, `item_id_to_embedding`, `item_coordinates`, the tag and gender lookups, and
+Exposes `index`, `_item_ids`, `item_id_to_embedding`, `item_coordinates`, the tag, gender and price lookups, and
 `EMBEDDING_DIM` for use by recommendation_service.py and clothes.py.
 
 initialize() is called once, in a background thread, from main.py's startup event.
@@ -17,6 +17,7 @@ never held as parsed JSON at once.
 import csv
 import json
 import logging
+import re
 import threading
 from pathlib import Path
 
@@ -79,6 +80,14 @@ _GENDER_WORDS = {
 
 # gender -> the item_ids that are only for that gender, as a bitset. Unisex and unknown items are in neither.
 gender_only_items: dict[str, int] = {}
+
+# A plain USD price as stored in Clothing.item_price: "$14.99", "1,250", "USD 40". Ranges ("$20 - $30"),
+# other currencies and empty prices don't match. Must match parseAlertPrice in the app (utils/priceAlerts.ts).
+_PRICE_PATTERN = re.compile(r"^(?:\$|USD\s+)?(\d+|\d{1,3}(?:,\d{3})+)(\.\d{1,2})?$")
+
+# item_id -> the item's price in USD. Items without a readable price are not in here, so a price
+# filter leaves them out. None until loaded; if loading fails the price filter is ignored.
+item_prices: dict[int, float] | None = None
 
 # Mean embedding of the catalog, subtracted from every embedding.
 catalog_mean = None
@@ -305,7 +314,45 @@ def set_item_gender(item_id: int, gender: str | None) -> None:
             gender_only_items[g] = bitset.with_bit(mask, item_id) if g == normalized else bitset.without_bit(mask, item_id)
 
 
-def resolve_filter(selected_tags: list[str], gender: str | None = None) -> set[int] | None:
+def parse_price(value: str | None) -> float | None:
+    """
+    The USD price stored in Clothing.item_price, or None if it isn't a plain USD price.
+
+    Example:  "$14.99" -> 14.99,  "$1,250.00" -> 1250.0,  "" -> None,  "$20 - $30" -> None
+    """
+    text = (value or "").strip()
+    if len(text) > 32 or not _PRICE_PATTERN.match(text):
+        return None
+    price = float(re.sub(r"^(\$|USD\s+)", "", text).replace(",", ""))
+    return price if price < 100_000_000 else None
+
+
+def build_price_lookup(rows: list[dict]) -> dict[int, float]:
+    """
+    Turns rows of {"item_id": ..., "item_price": ...} from the Clothing table into
+    item_id -> price, skipping items whose price can't be read.
+    """
+    prices = {int(row["item_id"]): parse_price(row.get("item_price")) for row in rows}
+    return {item_id: price for item_id, price in prices.items() if price is not None}
+
+
+def set_item_price(item_id: int, price: str | None) -> None:
+    """
+    Records a new or changed item's price in the in-memory lookup, so the price
+    filter treats it correctly without a server restart.
+    """
+    parsed = parse_price(price)
+    with _index_lock:
+        if item_prices is None:
+            return
+        if parsed is None:
+            item_prices.pop(item_id, None)
+        else:
+            item_prices[item_id] = parsed
+
+
+def resolve_filter(selected_tags: list[str], gender: str | None = None,
+                   min_price: float | None = None, max_price: float | None = None) -> set[int] | None:
     """
     Works out which items satisfy a filter.
 
@@ -315,16 +362,26 @@ def resolve_filter(selected_tags: list[str], gender: str | None = None) -> set[i
     Gender is strict: "men" drops every item that is only for women, and "women" drops
     every item that is only for men. Unisex and unknown items are for both, so they stay.
 
+    A price range keeps only the items listed between min_price and max_price (inclusive).
+    Items without a readable price are dropped, since they can't be shown to fit the budget.
+
     Args:
         selected_tags: The tags the user picked. An empty list means no tag filter.
         gender:        "men", "women", or None for no gender filter.
+        min_price:     Lowest price in USD, or None for no lower limit.
+        max_price:     Highest price in USD, or None for no upper limit.
 
     Returns:
         The set of matching item_ids, or None if there is no filter at all. A tag that
         doesn't exist matches nothing.
     """
-    # No tags and no gender, so every item is allowed.
-    if not selected_tags and gender is None:
+    # Prices couldn't be loaded, so a price range can't be applied and is ignored.
+    if item_prices is None:
+        min_price = max_price = None
+    has_price = min_price is not None or max_price is not None
+
+    # No tags, no gender and no price range, so every item is allowed.
+    if not selected_tags and gender is None and not has_price:
         return None
 
     # Group the selected tags by category. A tag with no known category is its own group.
@@ -339,13 +396,19 @@ def resolve_filter(selected_tags: list[str], gender: str | None = None) -> set[i
             per_group = [bitset.union(tag_items.get(tag, bitset.EMPTY) for tag in tags) for tags in groups.values()]
             matched = bitset.intersection(per_group)
         else:
-            # Gender only, so start from the whole catalog.
+            # Gender or price only, so start from the whole catalog.
             matched = bitset.from_ids(_item_ids or [])
 
         # Drop the items that are only for the other gender.
         if gender is not None:
             other = bitset.union(mask for g, mask in gender_only_items.items() if g != gender)
             matched &= ~other
+
+        # Keep only the items priced inside the range.
+        if has_price:
+            low = min_price if min_price is not None else 0.0
+            high = max_price if max_price is not None else float("inf")
+            matched &= bitset.from_ids([i for i, price in item_prices.items() if low <= price <= high])
 
     return bitset.to_set(matched)
 
@@ -371,14 +434,14 @@ def _fetch_tags() -> tuple[list[dict], list[dict]]:
 
 def _fetch_genders() -> list[dict]:
     """
-    DB function. Fetches every item's gender from the Clothing table.
+    DB function. Fetches every item's gender and price from the Clothing table.
     """
     # Imported here so this module can be used without Supabase credentials
     # (see tools/simulate_recommendations.py).
     from db import supabase, supabase_fetch_all
 
-    # SELECT item_id, item_gender FROM "Clothing" ORDER BY item_id
-    query = lambda: supabase.table("Clothing").select("item_id, item_gender").order("item_id")
+    # SELECT item_id, item_gender, item_price FROM "Clothing" ORDER BY item_id
+    query = lambda: supabase.table("Clothing").select("item_id, item_gender, item_price").order("item_id")
     return [row for page in supabase_fetch_all(query) for row in page]
 
 
@@ -418,7 +481,7 @@ def set_item_tags(item_id: int, tags: list[str]) -> None:
 
 def initialize():
     global index, _item_ids, item_id_to_embedding, item_coordinates, catalog_mean, duplicate_groups, ready
-    global item_tags, tag_items, tag_category, gender_only_items
+    global item_tags, tag_items, tag_category, gender_only_items, item_prices
 
     try:
         # Fetch all embeddings from Supabase.
@@ -457,13 +520,19 @@ def initialize():
 
         # Load each item's gender, for the gender filter. Without it every item counts as
         # unisex, so the filter shows everything rather than nothing.
+        # Prices come in the same rows; without them the price filter is ignored.
         try:
-            genders = build_gender_lookups(_fetch_genders())
+            clothing_rows = _fetch_genders()
+            genders = build_gender_lookups(clothing_rows)
+            prices = build_price_lookup(clothing_rows)
+            del clothing_rows
             log.info("Loaded genders: %d men-only, %d women-only items",
                      *(len(bitset.to_set(genders[g])) for g in GENDERS))
+            log.info("Loaded prices for %d items", len(prices))
         except Exception:
-            log.exception("Failed to load item genders, the gender filter will show every item")
+            log.exception("Failed to load item genders and prices, the gender and price filters will show every item")
             genders = {g: bitset.EMPTY for g in GENDERS}
+            prices = None
 
         # Set the global variables, with ready last so nothing is read half-built.
         _item_ids = item_ids_local
@@ -475,6 +544,7 @@ def initialize():
         item_tags = tags_of
         tag_items = items_of
         gender_only_items = genders
+        item_prices = prices
         index = idx
         ready = True
         log.info("Startup complete: index has %d items, %d have map coordinates", idx.ntotal, len(coordinates))
