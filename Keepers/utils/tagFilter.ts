@@ -8,6 +8,7 @@
  */
 
 import type { GenderFilter } from './genderFilter';
+import { samePriceRange, type PriceRange } from './priceRange';
 
 export type Tag = {
   Tag: string;
@@ -91,21 +92,23 @@ export const selectedInGroup = (group: TagGroup, selected: readonly string[]): n
 export const sameSelection = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((tag) => b.includes(tag));
 
-// Everything the swiper's filter sheet picks: tags (alternatives within a category) and a strict gender.
+// Everything the swiper's filter sheet picks: tags (alternatives within a category), a strict gender
+// and a price range (null for any price).
 export type FeedFilter = {
   tags: readonly string[];
   gender: GenderFilter;
+  price?: PriceRange | null;
 };
 
-export const NO_FILTER: FeedFilter = { tags: [], gender: null };
+export const NO_FILTER: FeedFilter = { tags: [], gender: null, price: null };
 
-// Two filters are the same if they pick the same gender and the same tags, in any order.
+// Two filters are the same if they pick the same gender, the same price range and the same tags, in any order.
 export const sameFilter = (a: FeedFilter, b: FeedFilter): boolean =>
-  a.gender === b.gender && sameSelection(a.tags, b.tags);
+  a.gender === b.gender && samePriceRange(a.price, b.price) && sameSelection(a.tags, b.tags);
 
-// How many choices the filter holds, for the badge on the filter button. A gender counts as one.
+// How many choices the filter holds, for the badge on the filter button. A gender counts as one, and so does a price range.
 export const activeFilterCount = (filter: FeedFilter): number =>
-  filter.tags.length + (filter.gender === null ? 0 : 1);
+  filter.tags.length + (filter.gender === null ? 0 : 1) + (filter.price ? 1 : 0);
 
 // What the deck should say when it has no cards left.
 export const emptyDeckMessage = (filterActive: boolean, loadFailed: boolean): string =>

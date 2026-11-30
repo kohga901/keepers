@@ -7,8 +7,8 @@ const row = (id, url = `https://shop.test/${id}`) => ({ item_id: id, item_name: 
 
 // Match the existing graph tests: execute real screen callbacks with deterministic
 // hook scheduling. Native rendering and the third-party gesture engine are boundaries.
-function screen({ recommend = async () => [row(1), row(2)], session = { user: { id: 'alice' } }, platform = 'ios', viewportWidth = 390, viewportHeight = 844, browserWindow, savedGender = null } = {}) {
-  const slots = [], effects = [], timers = [], calls = { feed: [], swipes: [], opened: [], alerts: [], jumps: [], savedGenders: [] };
+function screen({ recommend = async () => [row(1), row(2)], session = { user: { id: 'alice' } }, platform = 'ios', viewportWidth = 390, viewportHeight = 844, browserWindow, savedGender = null, savedPrice = null } = {}) {
+  const slots = [], effects = [], timers = [], calls = { feed: [], swipes: [], opened: [], alerts: [], jumps: [], savedGenders: [], savedPrices: [] };
   let cursor = 0, dirty = true, tree, header, authChanged;
   const same = (a, b) => a && b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
   const hooks = {
@@ -47,6 +47,8 @@ function screen({ recommend = async () => [row(1), row(2)], session = { user: { 
     '../../services/ai': { lookupPurchasableItem: async () => ({}), toAiLookupError: (e) => e },
     '../../services/genderPreference': { loadGenderFilter: async () => savedGender,
       saveGenderFilter: async (gender) => { calls.savedGenders.push(gender); } },
+    '../../services/pricePreference': { loadPriceRange: async () => savedPrice,
+      savePriceRange: async (price) => { calls.savedPrices.push(price); } },
     '../../services/serverApi': {
       getRecommendationsFromServer: (...args) => { calls.feed.push(args); return recommend(...args); },
       getTagsFromServer: async () => [{ Tag: 'black', Category: 'color' }],
@@ -78,7 +80,7 @@ function screen({ recommend = async () => [row(1), row(2)], session = { user: { 
     text: () => nodes().filter((n) => n.type === 'Text').flatMap((n) => n.props.children).join(' '),
     header: () => header(),
     resize: async (width, height) => { viewportWidth = width; viewportHeight = height; dirty = true; await flush(); },
-    filter: (tags, gender = null) => header().props.children.props.onChange({ tags, gender }),
+    filter: (tags, gender = null, price = null) => header().props.children.props.onChange({ tags, gender, price }),
     filterProps: () => header().props.children.props,
     auth: (value) => authChanged('TOKEN_REFRESHED', value),
     refresh: () => nodes().find((n) => n.props.accessibilityLabel === 'Load more items').props.onPress(),
@@ -158,7 +160,7 @@ test('a late response for an old tag filter cannot overwrite or unlock the curre
   assert.equal(app.calls.feed.length, 3);
   current.resolve([row(3)]); await app.flush();
   assert.deepEqual(plain(app.deck().cards.map((item) => item.id)), ['3']);
-  assert.deepEqual(plain(app.calls.feed[2]), [10, ['black'], null]);
+  assert.deepEqual(plain(app.calls.feed[2]), [10, ['black'], null, null]);
   app.filter(['black']); await app.flush();
   assert.equal(app.calls.feed.length, 3);
 });
@@ -170,7 +172,7 @@ test('an exhausted filtered feed can recover matching cards on refresh', async (
   assert.ok(!app.nodes().some((node) => node.type === 'Swiper'));
   app.refresh(); await app.flush();
   assert.deepEqual(plain(app.deck().cards.map((item) => item.id)), ['3']);
-  assert.deepEqual(plain(app.calls.feed[2]), [10, ['black'], null]);
+  assert.deepEqual(plain(app.calls.feed[2]), [10, ['black'], null, null]);
 });
 
 test('regression: filtered exhaustion is not presented as a connection failure', {
@@ -303,8 +305,8 @@ test('trending badge edge cases: odd flags and counts, several flags, other badg
 test('a gender saved on this device filters the very first batch and shows on the filter button', async () => {
   const app = screen({ savedGender: 'women' });
   await app.flush();
-  assert.deepEqual(plain(app.calls.feed[0]), [10, [], 'women']);
-  assert.deepEqual(plain(app.filterProps().filter), { tags: [], gender: 'women' });
+  assert.deepEqual(plain(app.calls.feed[0]), [10, [], 'women', null]);
+  assert.deepEqual(plain(app.filterProps().filter), { tags: [], gender: 'women', price: null });
   // Reading the saved choice back is not a change, so nothing is written.
   assert.deepEqual(app.calls.savedGenders, []);
 });
@@ -314,21 +316,47 @@ test('choosing a gender starts a fresh deck for it, keeps the tags, and saves on
   const app = screen({ recommend: async () => [[row(1), row(2)], [row(3)], [row(4)], [row(5)]][request++] });
   await app.flush();
   app.filter(['black'], 'men'); await app.flush();
-  assert.deepEqual(plain(app.calls.feed[1]), [10, ['black'], 'men']);
+  assert.deepEqual(plain(app.calls.feed[1]), [10, ['black'], 'men', null]);
   assert.deepEqual(plain(app.deck().cards.map((item) => item.id)), ['3']);
   assert.deepEqual(app.calls.savedGenders, ['men']);
 
   // Changing only the tags reloads but leaves the saved gender alone.
   app.filter([], 'men'); await app.flush();
-  assert.deepEqual(plain(app.calls.feed[2]), [10, [], 'men']);
+  assert.deepEqual(plain(app.calls.feed[2]), [10, [], 'men', null]);
   assert.deepEqual(app.calls.savedGenders, ['men']);
 
   // The same filter again is not a change. Back to Any clears the saved choice.
   app.filter([], 'men'); await app.flush();
   assert.equal(app.calls.feed.length, 3);
   app.filter([], null); await app.flush();
-  assert.deepEqual(plain(app.calls.feed[3]), [10, [], null]);
+  assert.deepEqual(plain(app.calls.feed[3]), [10, [], null, null]);
   assert.deepEqual(app.calls.savedGenders, ['men', null]);
+});
+
+test('a saved price range filters the very first batch alongside the saved gender', async () => {
+  const app = screen({ savedGender: 'men', savedPrice: { min: 30, max: 75 } });
+  await app.flush();
+  assert.deepEqual(plain(app.calls.feed[0]), [10, [], 'men', { min: 30, max: 75 }]);
+  assert.deepEqual(plain(app.filterProps().filter), { tags: [], gender: 'men', price: { min: 30, max: 75 } });
+  assert.deepEqual(app.calls.savedPrices, []);
+});
+
+test('choosing a price range starts a fresh deck for it and saves only the range', async () => {
+  let request = 0;
+  const app = screen({ recommend: async () => [[row(1), row(2)], [row(3)], [row(4)], [row(5)]][request++] });
+  await app.flush();
+  app.filter([], null, { min: 0, max: 30 }); await app.flush();
+  assert.deepEqual(plain(app.calls.feed[1]), [10, [], null, { min: 0, max: 30 }]);
+  assert.deepEqual(plain(app.deck().cards.map((item) => item.id)), ['3']);
+  assert.deepEqual(plain(app.calls.savedPrices), [{ min: 0, max: 30 }]);
+  assert.deepEqual(app.calls.savedGenders, []);
+
+  // The same range again is not a change; any price clears the saved range.
+  app.filter([], null, { min: 0, max: 30 }); await app.flush();
+  assert.equal(app.calls.feed.length, 2);
+  app.filter([], null, null); await app.flush();
+  assert.deepEqual(plain(app.calls.feed[2]), [10, [], null, null]);
+  assert.deepEqual(plain(app.calls.savedPrices), [{ min: 0, max: 30 }, null]);
 });
 
 test('a gender-only filter that runs out is treated as a filtered deck, not an unfiltered one', async () => {

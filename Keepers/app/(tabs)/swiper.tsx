@@ -22,6 +22,8 @@ import { TagFilter } from '../../components/TagFilter';
 import { TrendingBadge } from '../../components/TrendingBadge';
 import { activeFilterCount, emptyDeckMessage, NO_FILTER, sameFilter, type FeedFilter, type Tag } from '../../utils/tagFilter';
 import { loadGenderFilter, saveGenderFilter } from '../../services/genderPreference';
+import { loadPriceRange, savePriceRange } from '../../services/pricePreference';
+import { samePriceRange } from '../../utils/priceRange';
 import { usePriceDisplay } from '../../contexts/PriceDisplayContext';
 import { useStackHeaderHeight } from '../../contexts/StackHeaderHeightContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
@@ -102,7 +104,7 @@ const App: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
 
-  // Tag and gender filter. The ref mirrors the state so fetches already in flight read the current filter, and
+  // Tag, gender and price filter. The ref mirrors the state so fetches already in flight read the current filter, and
   // the generation counts filter changes so a response for an older filter can be thrown away.
   const [tags, setTags] = useState<readonly Tag[]>([]);
   const [filter, setFilter] = useState<FeedFilter>(NO_FILTER);
@@ -122,8 +124,8 @@ const App: React.FC = () => {
 
     const request = (async () => {
       try {
-        const { tags: selectedTags, gender } = filterRef.current;
-        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTags, gender);
+        const { tags: selectedTags, gender, price = null } = filterRef.current;
+        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTags, gender, price);
 
         // The filter changed while this was loading, so these cards are for the old filter.
         if (generation !== fetchGeneration.current) return false;
@@ -167,11 +169,12 @@ const App: React.FC = () => {
   };
 
   // Swaps the filter and starts a fresh deck for it. Cards already loaded for the old filter are dropped.
-  // The gender choice is saved on this device; tags last until the app closes.
+  // The gender and price choices are saved on this device; tags last until the app closes.
   const applyFilter = (next: FeedFilter) => {
     if (sameFilter(next, filterRef.current)) return;
 
     if (next.gender !== filterRef.current.gender) void saveGenderFilter(next.gender);
+    if (!samePriceRange(next.price, filterRef.current.price)) void savePriceRange(next.price ?? null);
     filterRef.current = next;
     setFilter(next);
     fetchGeneration.current += 1;
@@ -242,17 +245,18 @@ const App: React.FC = () => {
       setIsFeedLoading(true);
 
       try {
-        // The saved gender choice applies from the very first batch, unless the user already
-        // changed the filter while it was being read.
+        // The saved gender and price choices apply from the very first batch, unless the user already
+        // changed the filter while they were being read.
         const generation = fetchGeneration.current;
-        const savedGender = await loadGenderFilter();
-        if (generation === fetchGeneration.current && savedGender !== filterRef.current.gender) {
-          filterRef.current = { ...filterRef.current, gender: savedGender };
+        const [savedGender, savedPrice] = await Promise.all([loadGenderFilter(), loadPriceRange()]);
+        if (generation === fetchGeneration.current &&
+            (savedGender !== filterRef.current.gender || !samePriceRange(savedPrice, filterRef.current.price))) {
+          filterRef.current = { ...filterRef.current, gender: savedGender, price: savedPrice };
           setFilter(filterRef.current);
         }
 
-        const { tags: selectedTags, gender } = filterRef.current;
-        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTags, gender);
+        const { tags: selectedTags, gender, price = null } = filterRef.current;
+        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTags, gender, price);
         const parsedCards: Item[] = data ? data.map(toItem) : [];
 
         if (parsedCards.length === 0) {

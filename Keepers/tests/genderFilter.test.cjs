@@ -117,7 +117,7 @@ function sheet({ filter = { tags: [], gender: null }, tags = [{ Tag: 'black', Ca
     'react-native': { Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', View: 'View',
       StyleSheet: { create: (styles) => styles } },
     '@expo/vector-icons/Ionicons': 'Icon', '../hooks/useAppTheme': { useAppTheme: () => ({ theme: { primary: '#6D9773' } }) },
-    './Text': { Text: 'Text' },
+    './Text': { Text: 'Text' }, './PriceRangeSlider': { PriceRangeSlider: 'PriceRangeSlider' },
   });
   const { TagFilter } = load('components/TagFilter.tsx');
   const render = () => { cursor = 0; tree = TagFilter({ tags, filter, onChange: (next) => changes.push(next) }); };
@@ -165,7 +165,7 @@ test('Clear in the filter sheet resets the gender as well as the tags', () => {
   ui.press('Clear');
   assert.deepEqual(ui.radios(), [['Any', true], ['Men', false], ['Women', false]]);
   ui.press('Done');
-  assert.deepEqual(plain(ui.changes), [{ tags: [], gender: null }]);
+  assert.deepEqual(plain(ui.changes), [{ tags: [], gender: null, price: null }]);
 });
 
 test('style is pinned to the top of the tag groups and the rest stay in name order', () => {
@@ -182,11 +182,11 @@ test('style is pinned to the top of the tag groups and the rest stay in name ord
     ['color', 'fit', 'material']);
 });
 
-test('the filter sheet reads Gender, then Style, then the other tag groups', () => {
+test('the filter sheet reads Gender, then Price, then Style, then the other tag groups', () => {
   const ui = sheet({ tags: [{ Tag: 'red', Category: 'color' }, { Tag: 'preppy', Category: 'style' },
     { Tag: 'slim', Category: 'fit' }] });
   ui.open();
-  assert.deepEqual(ui.sections(), ['Gender', 'style', 'color', 'fit']);
+  assert.deepEqual(ui.sections(), ['Gender', 'Price', 'style', 'color', 'fit']);
 });
 
 test('only Style and groups with a picked tag start open, and a folded group counts its picks', () => {
