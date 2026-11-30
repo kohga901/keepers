@@ -18,6 +18,7 @@ import Auth from '../components/Auth';
 import { Fonts, fontAssets } from '../constants/fonts';
 import { PriceDisplayProvider } from '../contexts/PriceDisplayContext';
 import { TutorialProvider } from '../contexts/TutorialContext';
+import { ThemePreferenceProvider, useThemePreference } from '../contexts/ThemePreferenceContext';
 import { PriceAlertsProvider } from '../contexts/PriceAlertsContext';
 import { PriceAlertsBell } from '../components/PriceAlertsBell';
 import { PriceAlertBanner } from '../components/PriceAlertBanner';
@@ -26,7 +27,16 @@ import { supabase } from '../utils/supabase';
 
 
 export default function RootLayout() {
+  return (
+    <ThemePreferenceProvider>
+      <RootLayoutContent />
+    </ThemePreferenceProvider>
+  );
+}
+
+function RootLayoutContent() {
   const [loaded] = useFonts(fontAssets);
+  const { isLoaded: isThemeLoaded } = useThemePreference();
   const [session, setSession] = useState<Session | null>(null);
   const [isSessionLoading, setIsSessionLoading] = useState(true);
   const { isDark, theme } = useAppTheme();
@@ -74,7 +84,7 @@ export default function RootLayout() {
     };
   }, []);
 
-  if (!loaded || isSessionLoading) {
+  if (!loaded || isSessionLoading || !isThemeLoaded) {
     return (
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View
