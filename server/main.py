@@ -9,6 +9,7 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 import threading
 
@@ -17,23 +18,27 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 
-from routers import admin, clothes, users
-from services import Startup
-import time
-print(f"[{time.time()}] main.py: imports done, about to load app")
+# Show INFO logs from the server's own modules, with a timestamp on each line.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# httpx logs a line for every Supabase call at INFO, which drowns out everything else.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
-load_dotenv()
+# Load the environment variables from server/.env.
+load_dotenv(dotenv_path=Path(__file__).parent / ".env")
+
+from routers import admin, ai, clothes, relabel, requests, users
+from services import Startup
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    print(f"[{time.time()}] lifespan: starting background thread")
+    # Runs in the background so the port is bound before the index is built.
     threading.Thread(target=Startup.initialize, daemon=True).start()
-    print(f"[{time.time()}] lifespan: yielding, app should be live now")
     yield
 
 # Initialize the FastAPI framework.
 app = FastAPI(lifespan=lifespan)
 
+# Allow requests from any origin, so the app can call the server from anywhere.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -45,8 +50,9 @@ app.add_middleware(
 app.include_router(clothes.router)
 app.include_router(users.router)
 app.include_router(admin.router)
+app.include_router(relabel.router)
+app.include_router(ai.router)
+app.include_router(requests.router)
 
-# Serves static/upload.html (the "Easy Upload" page) at /static/upload.html.
+# Serves static/upload.html (the "Easy Upload" page), static/relabel.html and static/requests.html at /static/.
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
-
-print(f"[{time.time()}] main.py: fully loaded")

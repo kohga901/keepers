@@ -8,11 +8,17 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
+import { Platform, View } from 'react-native';
 
+import { TAB_CONTENT_MAX_WIDTH } from '../../constants/layout';
 import { StackHeaderHeightProvider } from '../../contexts/StackHeaderHeightContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 
 const TAB_ICON_SIZE = 30;
+
+export const unstable_settings = {
+  anchor: 'swiper',
+};
 
 export default function TabLayout() {
   const { theme } = useAppTheme();
@@ -20,6 +26,12 @@ export default function TabLayout() {
   return (
     <StackHeaderHeightProvider>
       <Tabs
+        screenLayout={Platform.OS === 'web' ? ({ children, route }) => (
+          route.name === 'graph' || route.name === 'likelist' ? children :
+          <View style={{ flex: 1, maxWidth: TAB_CONTENT_MAX_WIDTH, width: '100%', alignSelf: 'center' }}>
+            {children}
+          </View>
+        ) : undefined}
         screenOptions={{
           headerShown: false,
           tabBarShowLabel: false,
@@ -53,7 +65,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'heart' : 'heart-outline'}
-                color={color}
+                color={color as string}
                 size={TAB_ICON_SIZE}
               />
             ),
@@ -66,7 +78,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'stats-chart' : 'stats-chart-outline'}
-                color={color}
+                color={color as string}
                 size={TAB_ICON_SIZE}
               />
             ),      
@@ -79,7 +91,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'shirt' : 'shirt-outline'}
-                color={color}
+                color={color as string}
                 size={TAB_ICON_SIZE}
               />
             ),
@@ -92,7 +104,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'receipt' : 'receipt-outline'}
-                color={color}
+                color={color as string}
                 size={TAB_ICON_SIZE}
               />
             ),
@@ -105,7 +117,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'settings' : 'settings-outline'}
-                color={color}
+                color={color as string}
                 size={TAB_ICON_SIZE}
               />
             ),

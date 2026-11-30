@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -10,8 +11,12 @@ import {
   View,
 } from 'react-native';
 import { Text, TextInput } from './Text';
+import { TermsOfService } from './TermsOfService';
 
 import { useAppTheme } from '../hooks/useAppTheme';
+import { TAB_CONTENT_MAX_WIDTH } from '../constants/layout';
+import { Fonts } from '../constants/fonts';
+import { TERMS_VERSION } from '../constants/termsOfService';
 import { supabase } from '../utils/supabase';
 
 export default function Auth() {
@@ -19,6 +24,7 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
 
   async function signInWithEmail() {
     setLoading(true);
@@ -33,19 +39,24 @@ export default function Auth() {
     setLoading(false);
   }
 
+  // Runs only after the user has scrolled through and agreed to the Terms of Service.
   async function signUpWithEmail() {
     setLoading(true);
     const { error } = await supabase.auth.signUp({
       email,
       password,
+      options: {
+        data: { tos_accepted_version: TERMS_VERSION, tos_accepted_at: new Date().toISOString() },
+      },
     });
 
+    setLoading(false);
+    setShowTerms(false);
     if (error) {
       Alert.alert('Sign up failed', error.message);
     } else {
       //Alert.alert('Check your inbox', 'Confirm your email to complete sign up.');
     }
-    setLoading(false);
   }
 
   return (
@@ -55,13 +66,13 @@ export default function Auth() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, Platform.OS === 'web' && styles.webContent]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={[styles.headerBlock, { borderColor: theme.border }]}> 
-            <Text style={[styles.title, { color: theme.text }]}>Welcome Back</Text>
-            <Text style={[styles.subtitle, { color: theme.mutedText }]}>Sign in to keep swiping your style picks.</Text>
+          <View style={styles.headerBlock}>
+            <Ionicons name="shirt-outline" size={46} color={theme.primary} accessible={false} />
+            <Text style={[styles.title, { color: theme.text }]}>K E E P E R S</Text>
           </View>
 
           <View
@@ -135,25 +146,34 @@ export default function Auth() {
               style={({ pressed }) => [
                 styles.secondaryButton,
                 {
-                  borderColor: theme.border,
                   opacity: pressed ? 0.92 : 1,
                 },
               ]}
               disabled={loading}
-              onPress={signUpWithEmail}
+              onPress={() => setShowTerms(true)}
             >
-              <Text style={[styles.secondaryButtonText, { color: theme.mutedText }]}>Create account</Text>
+              <Text style={[styles.secondaryButtonText, { color: theme.text }]}>Create account</Text>
             </Pressable>
 
-            <Text style={[styles.helperText, { color: theme.mutedText }]}>Use the same credentials you registered with in Supabase.</Text>
+            <Text style={[styles.termsNote, { color: theme.mutedText }]}>
+              You&apos;ll review and accept our Terms of Service before your account is created.
+            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <TermsOfService
+        accepting={loading}
+        mode="accept"
+        onAccept={signUpWithEmail}
+        onClose={() => setShowTerms(false)}
+        visible={showTerms}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  webContent: { maxWidth: TAB_CONTENT_MAX_WIDTH, width: '100%', alignSelf: 'center' },
   safeArea: {
     flex: 1,
   },
@@ -164,20 +184,18 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 28,
-    gap: 18,
+    paddingVertical: 24,
+    gap: 16,
   },
   headerBlock: {
-    gap: 8,
+    alignItems: 'center',
+    gap: 4,
   },
   title: {
-    fontSize: 34,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
+    fontFamily: Fonts.black,
+    fontSize: 24,
+    lineHeight: 32,
+    textAlign: 'center',
   },
   card: {
     borderWidth: 1,
@@ -216,19 +234,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   secondaryButton: {
-    borderWidth: 1,
+    minHeight: 44,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
   },
+  termsNote: {
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: -6,
+  },
   secondaryButtonText: {
     fontSize: 15,
     fontWeight: '600',
-  },
-  helperText: {
-    marginTop: 2,
-    fontSize: 12,
-    lineHeight: 18,
-    textAlign: 'center',
+    textDecorationLine: 'underline',
   },
 });

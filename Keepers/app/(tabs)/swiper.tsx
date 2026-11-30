@@ -6,21 +6,29 @@
  */
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Dimensions, Pressable, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useNavigation } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Dimensions, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../../components/Text';
+import { TAB_CONTENT_MAX_WIDTH } from '../../constants/layout';
 import Swiper from 'react-native-deck-swiper';
-import {getRecommendationsFromServer, sendSwipeToServer} from '../../services/serverApi';
+import {getRecommendationsFromServer, getTagsFromServer, sendSwipeToServer} from '../../services/serverApi';
 
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { ImageLookupModal } from '../../components/ai/ImageLookupModal';
+import { ReasonSheet } from '../../components/ReasonSheet';
+import { TagFilter } from '../../components/TagFilter';
+import { TrendingBadge } from '../../components/TrendingBadge';
+import { activeFilterCount, emptyDeckMessage, NO_FILTER, sameFilter, type FeedFilter, type Tag } from '../../utils/tagFilter';
+import { loadGenderFilter, saveGenderFilter } from '../../services/genderPreference';
 import { usePriceDisplay } from '../../contexts/PriceDisplayContext';
+import { useStackHeaderHeight } from '../../contexts/StackHeaderHeightContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { supabase } from '../../utils/supabase';
 import { getPriceTierSymbol } from '../../utils/price';
 import { Item, ClothingRow } from '../../models/Items';
+import { toReason } from '../../utils/reason';
 import {
   lookupPurchasableItem,
   toAiLookupError,
@@ -32,13 +40,6 @@ const { width, height } = Dimensions.get('window');
 const CARD_HEIGHT_RATIO = 0.7;
 const CARD_VERTICAL_MARGIN = (height * (1 - CARD_HEIGHT_RATIO)) / 2;
 
-// Swipe sensitivity. A swipe counts once the card passes the threshold; the LIKE/NOPE
-// label starts fading in at the hint distance and is fully visible at the threshold,
-// so users can see the decision before letting go.
-const HORIZONTAL_SWIPE_THRESHOLD = width / 6;
-const HORIZONTAL_LABEL_HINT = width / 20;
-const VERTICAL_SWIPE_THRESHOLD = height / 5;
-const VERTICAL_LABEL_HINT = height / 10;
 // The library's typings declare 3 values here, but at runtime it must match the 5-value input range.
 const LABEL_OPACITY_OUTPUT = [1, 0, 0, 0, 1] as unknown as [number, number, number];
 
@@ -55,10 +56,22 @@ const toItem = (row: ClothingRow): Item => ({
   liked: false,
   itemUrl: row.item_web_listing,
   gender: row.item_gender,
+  requested: row.requested_by_you,
+  reason: toReason(row.reason),
+  trending: row.is_trending === true,
 });
 
 const App: React.FC = () => {
-  const router = useRouter();
+  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
+  const headerHeight = useStackHeaderHeight();
+  // Match web swipe sensitivity to the current viewport after browser bars or orientation change.
+  const swipeWidth = Platform.OS === 'web' ? Math.min(viewportWidth, TAB_CONTENT_MAX_WIDTH) : width;
+  const swipeHeight = Platform.OS === 'web' ? viewportHeight : height;
+  const HORIZONTAL_SWIPE_THRESHOLD = swipeWidth / 6;
+  const HORIZONTAL_LABEL_HINT = swipeWidth / 20;
+  const VERTICAL_SWIPE_THRESHOLD = swipeHeight / 5;
+  const VERTICAL_LABEL_HINT = swipeHeight / 10;
+  const filterRightInset = 16 + (Platform.OS === 'web' ? Math.max(0, (viewportWidth - TAB_CONTENT_MAX_WIDTH) / 2) : 0);
   const swiper = useRef<any>(null);
   const loadedUserId = useRef<string | null>(null);
   const lookupAbortController = useRef<AbortController | null>(null);
@@ -67,6 +80,7 @@ const App: React.FC = () => {
   const [cards, setCards] = useState<Item[]>([]);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isFeedLoading, setIsFeedLoading] = useState(true);
   const [lookupItem, setLookupItem] = useState<Item | null>(null);
   const [lookupResult, setLookupResult] = useState<ImageLookupResult | null>(null);
   const [lookupError, setLookupError] = useState<{
@@ -74,6 +88,9 @@ const App: React.FC = () => {
     message: string;
   } | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
+  // The card whose "Why this?" sheet is open, and where it sits in the deck.
+  const [reasonItem, setReasonItem] = useState<Item | null>(null);
+  const reasonCardIndex = useRef<number | null>(null);
   const { theme } = useAppTheme();
 
   // Deck refill state. Only one recommendations request runs at a time; callers share it.
@@ -85,6 +102,13 @@ const App: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
 
+  // Tag and gender filter. The ref mirrors the state so fetches already in flight read the current filter, and
+  // the generation counts filter changes so a response for an older filter can be thrown away.
+  const [tags, setTags] = useState<readonly Tag[]>([]);
+  const [filter, setFilter] = useState<FeedFilter>(NO_FILTER);
+  const filterRef = useRef<FeedFilter>(NO_FILTER);
+  const fetchGeneration = useRef(0);
+
   const markOutOfCards = () => {
     outOfCardsRef.current = true;
     setOutOfCards(true);
@@ -94,9 +118,16 @@ const App: React.FC = () => {
   const loadMoreCards = () => {
     if (pendingFetch.current) return pendingFetch.current;
 
+    const generation = fetchGeneration.current;
+
     const request = (async () => {
       try {
-        const data = await getRecommendationsFromServer(amountOfItemsToFetch);
+        const { tags: selectedTags, gender } = filterRef.current;
+        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTags, gender);
+
+        // The filter changed while this was loading, so these cards are for the old filter.
+        if (generation !== fetchGeneration.current) return false;
+
         const newCards: Item[] = data ? data.map(toItem) : [];
         if (newCards.length === 0) return false;
 
@@ -114,7 +145,8 @@ const App: React.FC = () => {
         console.error('Failed to load more recommendations', error);
         return false;
       } finally {
-        pendingFetch.current = null;
+        // After a filter change a newer request owns pendingFetch, and must not be cleared by this one.
+        if (generation === fetchGeneration.current) pendingFetch.current = null;
       }
     })();
 
@@ -123,51 +155,122 @@ const App: React.FC = () => {
   };
 
   const refreshDeck = async () => {
+    const generation = fetchGeneration.current;
     setIsRefreshing(true);
     setRefreshFailed(false);
     const loaded = await loadMoreCards();
+
+    // The filter changed meanwhile, and the refresh for the new one owns this state now.
+    if (generation !== fetchGeneration.current) return;
     setRefreshFailed(!loaded);
     setIsRefreshing(false);
   };
 
+  // Swaps the filter and starts a fresh deck for it. Cards already loaded for the old filter are dropped.
+  // The gender choice is saved on this device; tags last until the app closes.
+  const applyFilter = (next: FeedFilter) => {
+    if (sameFilter(next, filterRef.current)) return;
+
+    if (next.gender !== filterRef.current.gender) void saveGenderFilter(next.gender);
+    filterRef.current = next;
+    setFilter(next);
+    fetchGeneration.current += 1;
+    pendingFetch.current = null;
+
+    // Marking the deck as empty makes the next load start a new deck instead of appending to the old one.
+    markOutOfCards();
+    void refreshDeck();
+  };
+
+  // The filter button lives in the root stack's header, because the swipe deck draws over anything
+  // placed on top of it. It's only shown while this tab is focused.
+  const navigation = useNavigation();
+  useFocusEffect(
+    useCallback(() => {
+      const stack = navigation.getParent();
+      if (!stack || !isAuthenticated) return;
+
+      stack.setOptions({
+        headerRight: () => <View style={{ marginRight: filterRightInset }}>
+          <TagFilter tags={tags} filter={filter} onChange={applyFilter} />
+        </View>,
+      });
+      return () => stack.setOptions({ headerRight: undefined });
+      // applyFilter only reads refs and state setters, so the copy captured here never goes stale.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [navigation, isAuthenticated, tags, filter, filterRightInset])
+  );
+
+  // The filter options, loaded once the user is signed in.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    let cancelled = false;
+    void getTagsFromServer().then((loaded) => {
+      if (!cancelled) setTags(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+
   useEffect(() => {
 
     const checkSessionAndLoad = async () => {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) {
-        console.error('Failed to read session', error.message);
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+
+        const hasSession = !!data.session;
+        setIsAuthenticated(hasSession);
+
+        if (data.session) {
+          await initialDataFeed(data.session.user.id);
+        } else {
+          setCards([]);
+        }
+      } catch (error) {
+        console.error('Failed to read session', error);
+      } finally {
         setIsAuthReady(true);
-        return;
       }
-
-      const hasSession = !!data.session;
-      setIsAuthenticated(hasSession);
-
-      if (hasSession) {
-        await initialDataFeed(data.session.user.id);
-      } else {
-        setCards([]);
-      }
-
-      setIsAuthReady(true);
     };
 
     const initialDataFeed = async (userId: string) => {
       if (loadedUserId.current === userId) return;
       loadedUserId.current = userId;
+      setIsFeedLoading(true);
 
-      const data = await getRecommendationsFromServer(amountOfItemsToFetch);
-      const parsedCards: Item[] = data ? data.map(toItem) : [];
+      try {
+        // The saved gender choice applies from the very first batch, unless the user already
+        // changed the filter while it was being read.
+        const generation = fetchGeneration.current;
+        const savedGender = await loadGenderFilter();
+        if (generation === fetchGeneration.current && savedGender !== filterRef.current.gender) {
+          filterRef.current = { ...filterRef.current, gender: savedGender };
+          setFilter(filterRef.current);
+        }
 
-      if (parsedCards.length === 0) {
+        const { tags: selectedTags, gender } = filterRef.current;
+        const data = await getRecommendationsFromServer(amountOfItemsToFetch, selectedTags, gender);
+        const parsedCards: Item[] = data ? data.map(toItem) : [];
+
+        if (parsedCards.length === 0) {
+          markOutOfCards();
+          return;
+        }
+
+        outOfCardsRef.current = false;
+        setOutOfCards(false);
+        setCards(parsedCards);
+        setDeckKey((key) => key + 1);
+      } catch (error) {
+        console.error('Failed to load the initial feed', error);
+        setRefreshFailed(true);
         markOutOfCards();
-        return;
+      } finally {
+        setIsFeedLoading(false);
       }
-
-      outOfCardsRef.current = false;
-      setOutOfCards(false);
-      setCards(parsedCards);
-      setDeckKey((key) => key + 1);
     }
 
     checkSessionAndLoad();
@@ -218,8 +321,8 @@ const App: React.FC = () => {
 
     try {
       const result = await lookupPurchasableItem({
-        imageUrl: item.imageUrl,
-        itemHint: item.name,
+        itemId: item.id,
+        itemName: item.name,
         maxResults: 5,
         signal: controller.signal,
       });
@@ -260,15 +363,29 @@ const App: React.FC = () => {
     }
   };
 
-  const openSettings = () => {
-    closeLookup();
-    router.push('/settings');
+  const openReason = (item: Item, cardIndex: number) => {
+    reasonCardIndex.current = cardIndex;
+    setReasonItem(item);
   };
 
-  if (!isAuthReady) {
+  const closeReason = () => {
+    const cardIndexToRestore = reasonCardIndex.current;
+    reasonCardIndex.current = null;
+    setReasonItem(null);
+
+    // Same as closeLookup: reset the deck after the modal starts dismissing so its top card stays visible.
+    if (cardIndexToRestore !== null) {
+      setTimeout(() => {
+        swiper.current?.jumpToCardIndex(cardIndexToRestore);
+      }, 0);
+    }
+  };
+
+  if (!isAuthReady || (isAuthenticated && isFeedLoading)) {
     return (
-      <View style={styles.messageContainer}>
-        <Text style={styles.messageText}>Loading your feed...</Text>
+      <View style={[styles.messageContainer, { backgroundColor: theme.background }]} accessibilityRole="progressbar" accessibilityLabel="Loading your feed">
+        <ActivityIndicator size="large" color={theme.text} />
+        <Text style={[styles.messageText, { color: theme.text, marginTop: 16 }]}>Loading your feed...</Text>
       </View>
     );
   }
@@ -286,9 +403,7 @@ const App: React.FC = () => {
       {outOfCards ? (
         <View style={styles.messageContainer}>
           <Text style={styles.messageText}>
-            {refreshFailed
-              ? "We still couldn't load more items. Check your connection and try again."
-              : "You're swiping faster than we can keep up! Tap refresh to load more items."}
+            {emptyDeckMessage(activeFilterCount(filter) > 0, refreshFailed)}
           </Text>
           <Pressable
             accessibilityLabel="Load more items"
@@ -319,10 +434,11 @@ const App: React.FC = () => {
              <View style={styles.card}>
               <View style={styles.imagePlaceholder}>
                 <Image
-                  style={styles.image}
+                  draggable={false}
+                  style={[styles.image, Platform.OS === 'web' && { backgroundColor: 'transparent' }]}
                   source={{ uri: card.imageUrl }}
                   placeholder={{ blurhash }}
-                  contentFit="cover"
+                  contentFit={Platform.OS === 'web' && viewportWidth > TAB_CONTENT_MAX_WIDTH ? 'contain' : 'cover'}
                   transition={1000}
                 />
               </View>
@@ -332,7 +448,7 @@ const App: React.FC = () => {
                   <CardPrice price={card.price} />
                 </View>
                 <Pressable
-                  accessibilityHint="Uses your selected AI provider to search for purchase listings"
+                  accessibilityHint="Searches for shopping options for this item"
                   accessibilityLabel={`Find ${card.name} with AI`}
                   accessibilityRole="button"
                   onPress={() => void startLookup(card, cardIndex)}
@@ -342,6 +458,26 @@ const App: React.FC = () => {
                   <Text style={styles.lookupButtonText}>Find it</Text>
                 </Pressable>
               </View>
+              {card.requested && (
+                <View style={styles.requestedBadge}>
+                  <Ionicons name="checkmark-circle" color="#FFFFFF" size={16} />
+                  <Text style={styles.requestedBadgeText}>You requested this</Text>
+                </View>
+              )}
+              {card.reason && (
+                <Pressable
+                  accessibilityHint="Explains why this item is in your feed"
+                  accessibilityLabel="Why am I seeing this?"
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() => openReason(card, cardIndex)}
+                  style={({ pressed }) => [styles.reasonButton, pressed && styles.reasonButtonPressed]}
+                >
+                  <Ionicons name="help-circle" color="#FFFFFF" size={16} />
+                  <Text style={styles.reasonButtonText}>Why this?</Text>
+                </Pressable>
+              )}
+              {card.trending && <TrendingBadge style={styles.trendingBadge} />}
             </View>
             );
           }}
@@ -375,7 +511,18 @@ const App: React.FC = () => {
               try {
                 const parsedUrl = new URL(item.itemUrl);
                 if (parsedUrl.protocol === 'https:') {
-                  void WebBrowser.openBrowserAsync(parsedUrl.toString());
+                  if (Platform.OS === 'web') {
+                    // Opening a blank tab lets us check for blocking before severing its opener.
+                    const tab = window.open('about:blank', '_blank');
+                    if (tab) {
+                      tab.opener = null;
+                      tab.location.replace(parsedUrl.toString());
+                    } else {
+                      window.location.assign(parsedUrl.toString());
+                    }
+                  } else {
+                    void WebBrowser.openBrowserAsync(parsedUrl.toString());
+                  }
                 } else {
                   Alert.alert('Link unavailable', 'Keepers blocked an insecure listing link.');
                 }
@@ -405,6 +552,9 @@ const App: React.FC = () => {
           stackSize={3}
           stackSeparation={15}
           cardVerticalMargin={CARD_VERTICAL_MARGIN}
+          cardStyle={Platform.select({ web: { width: 'auto', height: 'auto', top: headerHeight + 12, bottom: 24,
+            right: 20, userSelect: 'none', cursor: 'grab', touchAction: 'none' } })}
+          containerStyle={Platform.select({ web: { overflow: 'hidden', touchAction: 'none' } })}
           backgroundColor="transparent"
         />
       )}
@@ -415,12 +565,13 @@ const App: React.FC = () => {
         item={lookupItem}
         loading={lookupLoading}
         onClose={closeLookup}
-        onOpenSettings={openSettings}
         onRetry={() => {
           if (lookupItem) void startLookup(lookupItem);
         }}
         result={lookupResult}
       />
+
+      <ReasonSheet item={reasonItem} onClose={closeReason} />
     </View>
   );
 };
@@ -433,7 +584,7 @@ function CardPrice({ price }: { price: string }) {
   const { showPriceAsTier } = usePriceDisplay();
   const { theme } = useAppTheme();
   return (
-    <Text style={[styles.cardPrice, { color: theme.accentGold }]}>
+    <Text style={[styles.cardPrice, { color: theme.accentBrown }]}>
       {showPriceAsTier ? getPriceTierSymbol(price) : price}
     </Text>
   );
@@ -508,6 +659,49 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 10,
+  },
+  requestedBadge: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#2E8B57',
+  },
+  requestedBadgeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  reasonButton: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(26, 26, 26, 0.72)',
+  },
+  reasonButtonPressed: {
+    opacity: 0.6,
+  },
+  // Mirrors the "Why this?" button on the other side, so the two line up.
+  trendingBadge: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+  },
+  reasonButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   card: {
     flex: 1,
