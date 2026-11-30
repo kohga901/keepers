@@ -43,13 +43,13 @@ export function PriceAlertEditor({ itemId, price }: { itemId: string; price: str
       editable={!busy && current !== null} accessibilityLabel="Target price in US dollars"
       style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]} />
     <Pressable onPress={() => void submit(false)} disabled={busy || loading || !!loadError || current === null}
-      accessibilityRole="button" style={[styles.button, { backgroundColor: theme.text, opacity: busy || loading || !!loadError || current === null ? 0.5 : 1 }]}>
+      accessibilityRole="button" style={[styles.button, { backgroundColor: theme.emphasis, opacity: busy || loading || !!loadError || current === null ? 0.5 : 1 }]}>
       {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>{existing ? 'Update alert' : 'Set price alert'}</Text>}
     </Pressable>
     {existing && <Pressable onPress={() => void submit(true)} disabled={busy} accessibilityRole="button" style={styles.remove}>
       <Text style={{ color: theme.text }}>Remove alert</Text>
     </Pressable>}
-    {(error || loadError) && <Text accessibilityRole="alert" style={{ color: '#9B341C' }}>{error || loadError}</Text>}
+    {(error || loadError) && <Text accessibilityRole="alert" style={{ color: theme.danger }}>{error || loadError}</Text>}
     {message && <Text accessibilityLiveRegion="polite" style={{ color: theme.text }}>{message}</Text>}
   </View>;
 }

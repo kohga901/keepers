@@ -400,7 +400,7 @@ const App: React.FC = () => {
                         <Text style={[styles.itemGender, { color: theme.text }]}>{selectedItem.gender.toUpperCase()}</Text>
                       </View>}
                     </View>
-                    <Pressable style={({ pressed }) => [styles.storeButton, { backgroundColor: theme.text, opacity: !selectedItem.itemUrl ? 0.5 : pressed ? 0.8 : 1 }]}
+                    <Pressable style={({ pressed }) => [styles.storeButton, { backgroundColor: theme.emphasis, opacity: !selectedItem.itemUrl ? 0.5 : pressed ? 0.8 : 1 }]}
                       accessibilityRole="link" accessibilityLabel={`View ${selectedItem.name} in store`} disabled={!selectedItem.itemUrl}
                       onPress={() => { if (selectedItem.itemUrl) void WebBrowser.openBrowserAsync(selectedItem.itemUrl); }}>
                       <Text style={[styles.storeButtonText, { color: theme.headerText }]}>View in store</Text>

@@ -192,7 +192,7 @@ function TermsSheet({ mode, onClose, onAccept, accepting = false }: TermsOfServi
               onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
               style={({ pressed }) => [
                 styles.skipButton,
-                { backgroundColor: theme.text, opacity: pressed ? 0.85 : 1 },
+                { backgroundColor: theme.emphasis, opacity: pressed ? 0.85 : 1 },
               ]}
             >
               <Text style={styles.skipText}>Skip to end</Text>

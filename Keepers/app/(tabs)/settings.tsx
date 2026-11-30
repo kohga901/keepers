@@ -313,13 +313,13 @@ export default function Settings() {
                 onPress={() => void handleClear(scope)}
                 style={({ pressed }) => [
                   styles.dropdownButton,
-                  { borderColor: DANGER, opacity: pressed || clearing !== null ? 0.7 : 1 },
+                  { borderColor: theme.danger, opacity: pressed || clearing !== null ? 0.7 : 1 },
                 ]}
               >
                 {clearing === scope ? (
-                  <ActivityIndicator color={DANGER} />
+                  <ActivityIndicator color={theme.danger} />
                 ) : (
-                  <Text style={[styles.dropdownButtonText, { color: DANGER }]}>
+                  <Text style={[styles.dropdownButtonText, { color: theme.danger }]}>
                     {scope === 'liked' ? 'Clear Liked Items' : 'Clear Disliked Items'}
                   </Text>
                 )}
@@ -329,7 +329,7 @@ export default function Settings() {
         )}
 
         {clearStatus && (
-          <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: clearStatus.ok ? theme.primary : DANGER }]}>
+          <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: clearStatus.ok ? theme.primary : theme.danger }]}>
             {clearStatus.message}
           </Text>
         )}
