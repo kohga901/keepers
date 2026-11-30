@@ -64,7 +64,8 @@ function MockCard({ item, disliked = false }: { item: CardItem; disliked?: boole
 function MockGrid({ items, disliked = false }: { items: CardItem[]; disliked?: boolean }) {
   return (
     <View style={styles.grid}>
-      {items.map((item) => <MockCard key={item.name} item={item} disliked={disliked} />)}
+      {/* The scroll demo repeats cards to fill the screen, so the name alone isn't a unique key. */}
+      {items.map((item, index) => <MockCard key={`${index}-${item.name}`} item={item} disliked={disliked} />)}
     </View>
   );
 }
