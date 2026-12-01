@@ -14,6 +14,7 @@ processing/ML pipelines in this repo.
 | `Image_Process_PL/` | Image processing pipeline (background removal, embeddings) |
 | `ML_Pipeline/` | ML scripts used to build/update the recommendation model |
 | `Scrapers/` | Scrapers used to collect clothing item data/images |
+| `site/` | Public capstone About, Team, and Tutorial pages; see [site setup](site/README.md) |
 
 ## AI shopping lookup
 
