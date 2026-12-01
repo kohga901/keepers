@@ -20,9 +20,10 @@ import { ImageLookupModal } from '../../components/ai/ImageLookupModal';
 import { ReasonSheet } from '../../components/ReasonSheet';
 import { TagFilter } from '../../components/TagFilter';
 import { TrendingBadge } from '../../components/TrendingBadge';
-import { activeFilterCount, emptyDeckMessage, NO_FILTER, sameFilter, type FeedFilter, type Tag } from '../../utils/tagFilter';
+import { activeFilterCount, emptyDeckMessage, NO_FILTER, sameFilter, sameSelection, type FeedFilter, type Tag } from '../../utils/tagFilter';
 import { loadGenderFilter, saveGenderFilter } from '../../services/genderPreference';
 import { loadPriceRange, savePriceRange } from '../../services/pricePreference';
+import { loadTagFilter, saveTagFilter } from '../../services/tagPreference';
 import { samePriceRange } from '../../utils/priceRange';
 import { usePriceDisplay } from '../../contexts/PriceDisplayContext';
 import { useStackHeaderHeight } from '../../contexts/StackHeaderHeightContext';
@@ -169,12 +170,13 @@ const App: React.FC = () => {
   };
 
   // Swaps the filter and starts a fresh deck for it. Cards already loaded for the old filter are dropped.
-  // The gender and price choices are saved on this device; tags last until the app closes.
+  // The gender, price and tag choices are saved on this device.
   const applyFilter = (next: FeedFilter) => {
     if (sameFilter(next, filterRef.current)) return;
 
     if (next.gender !== filterRef.current.gender) void saveGenderFilter(next.gender);
     if (!samePriceRange(next.price, filterRef.current.price)) void savePriceRange(next.price ?? null);
+    if (!sameSelection(next.tags, filterRef.current.tags)) void saveTagFilter(next.tags);
     filterRef.current = next;
     setFilter(next);
     fetchGeneration.current += 1;
@@ -245,14 +247,14 @@ const App: React.FC = () => {
       setIsFeedLoading(true);
 
       try {
-        // The saved gender and price choices apply from the very first batch, unless the user already
-        // changed the filter while they were being read.
+        // The saved gender, price and tag choices (first set during account setup) apply from the very
+        // first batch, unless the user already changed the filter while they were being read.
         const generation = fetchGeneration.current;
-        const [savedGender, savedPrice] = await Promise.all([loadGenderFilter(), loadPriceRange()]);
-        if (generation === fetchGeneration.current &&
-            (savedGender !== filterRef.current.gender || !samePriceRange(savedPrice, filterRef.current.price))) {
-          filterRef.current = { ...filterRef.current, gender: savedGender, price: savedPrice };
-          setFilter(filterRef.current);
+        const [savedGender, savedPrice, savedTags] = await Promise.all([loadGenderFilter(), loadPriceRange(), loadTagFilter()]);
+        const saved: FeedFilter = { tags: savedTags, gender: savedGender, price: savedPrice };
+        if (generation === fetchGeneration.current && !sameFilter(saved, filterRef.current)) {
+          filterRef.current = saved;
+          setFilter(saved);
         }
 
         const { tags: selectedTags, gender, price = null } = filterRef.current;

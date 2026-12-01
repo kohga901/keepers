@@ -1,7 +1,7 @@
 /**
  * File: genderPreference.ts
  * Description: Saves the swiper's gender filter on this device, so it is still set after the app restarts.
- *              Tag filters are not saved; they last until the app closes.
+ *              Tags are saved too, see tagPreference.ts.
  * Date: 2026-11-28
  */
 
