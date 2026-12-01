@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { Session } from '@supabase/supabase-js';
 
 import { useFonts } from 'expo-font';
+import AccountSetup from '../components/AccountSetup';
 import Auth from '../components/Auth';
 import { Fonts, fontAssets } from '../constants/fonts';
 import { PriceDisplayProvider } from '../contexts/PriceDisplayContext';
@@ -23,6 +24,7 @@ import { PriceAlertsProvider } from '../contexts/PriceAlertsContext';
 import { PriceAlertsBell } from '../components/PriceAlertsBell';
 import { PriceAlertBanner } from '../components/PriceAlertBanner';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { needsAccountSetup } from '../utils/accountSetup';
 import { supabase } from '../utils/supabase';
 
 
@@ -39,6 +41,8 @@ function RootLayoutContent() {
   const { isLoaded: isThemeLoaded } = useThemePreference();
   const [session, setSession] = useState<Session | null>(null);
   const [isSessionLoading, setIsSessionLoading] = useState(true);
+  // The account that just finished setup, so the app opens even if saving that to the account failed.
+  const [setupDoneFor, setSetupDoneFor] = useState<string | null>(null);
   const { isDark, theme } = useAppTheme();
   // Navigation paints its own screen and header backgrounds; give it the app's colors so stack
   // screens don't flash the library's default light grey in dark mode.
@@ -106,6 +110,20 @@ function RootLayoutContent() {
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View style={{ flex: 1, backgroundColor: theme.background }}>
           <Auth />
+          <StatusBar style={statusBarStyle} />
+        </View>
+      </GestureHandlerRootView>
+    );
+  }
+
+  // New accounts set up their feed and appearance right after agreeing to the Terms of Service, before
+  // the app (and its welcome tutorial) opens.
+  if (needsAccountSetup(session.user.user_metadata) && setupDoneFor !== session.user.id) {
+    const userId = session.user.id;
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: theme.background }}>
+          <AccountSetup onDone={() => setSetupDoneFor(userId)} />
           <StatusBar style={statusBarStyle} />
         </View>
       </GestureHandlerRootView>
