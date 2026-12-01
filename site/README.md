@@ -56,8 +56,15 @@ author these pages.
 Suggested project name: `keepers-capstone`.
 Suggested custom domain: `capstone.keepers.fashion`.
 
-The existing app uses `.gitlab-ci.yml` to upload its Expo build. This folder does
-not change that pipeline or the app deployment.
+The existing app uses `.gitlab-ci.yml` to upload its Expo build. Pushes to `main`
+that change only files under `site/` skip that application pipeline. A change to
+any other path (including a commit mixing app and site changes) runs the normal
+checks and application deployment. Manual runs remain available on the GitLab.com
+mirror's `main` branch. The change filter uses `rules:changes:regexp`, supported
+in GitLab 19.2 and later.
+
+The separate Git-connected Cloudflare Pages project deploys this folder
+independently of the application pipeline.
 
 For a Git-connected Pages project, connect the same supported repository (the
 existing GitLab.com mirror can be used) and configure:

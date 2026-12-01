@@ -6,6 +6,9 @@ stages:
 workflow:
   rules:
     - if: '$CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "main"'
+      # Run when any changed path is outside site/, including mixed app/site commits.
+      changes:
+        regexp: '\A(?!site/)'
     - when: never
 
 default:
