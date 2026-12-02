@@ -77,6 +77,13 @@ existing GitLab.com mirror can be used) and configure:
 | Build command | `exit 0` |
 | Build output directory | `public` |
 | Build watch include path | `site/*` (matches nested paths too) |
+| Build environment variable | `SKIP_DEPENDENCY_INSTALL=true` |
+
+Under **Settings > Variables and Secrets**, add `SKIP_DEPENDENCY_INSTALL` as a
+plaintext variable with value `true` for Production and Preview. This skips
+Cloudflare's automatic dependency installation before `exit 0`: the static site
+has no `package.json` or npm dependencies. If a deployment fails looking for
+`site/package.json`, save this variable and retry the deployment.
 
 Alternatively, create a separate Direct Upload Pages project and upload only
 `site/public`. Choose Git integration if you want automatic deployment from pushes.
@@ -88,4 +95,5 @@ informational pages public; no login or application secrets are needed.
 
 - [Cloudflare monorepos](https://developers.cloudflare.com/pages/configuration/monorepos/)
 - [Static HTML deployment](https://developers.cloudflare.com/pages/framework-guides/deploy-anything/)
+- [Skip automatic dependency installation](https://developers.cloudflare.com/pages/configuration/build-image/#skip-dependency-install)
 - [Custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/)
