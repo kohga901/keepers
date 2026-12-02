@@ -9,31 +9,53 @@ type Job = {
   item_img: string | null;
 };
 
+const keepersUrl = 'https://keepers.fashion/';
+
 const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 export function createPriceAlertEmail(job: Job) {
-  const label = job.direction === 'increase' ? 'Price increase' : job.direction === 'decrease' ? 'Price decrease' : 'Price alert';
+  const item = job.item_name.replace(/\s+/g, ' ').trim() || 'an item you watch';
   const price = `$${Number(job.price).toFixed(2)}`;
   const target = `$${Number(job.target_price).toFixed(2)}`;
+  const priceUpdate = job.direction === 'increase' ? 'The price rose to'
+    : job.direction === 'decrease' ? 'The price dropped to' : 'The latest price is';
+  const reason = `You set a price alert for ${item} in Keepers.`;
+  const preferences = 'To turn off these emails, go to Settings → Notifications → Price alert emails in Keepers.';
   let image = '';
   try {
     const url = new URL(job.item_img ?? '');
     if (url.protocol === 'https:' && !url.username && !url.password) {
-      image = `<img src="${escapeHtml(url.href)}" alt="${escapeHtml(job.item_name)}" width="320" style="display:block;width:100%;max-width:320px;height:auto;margin:24px 0;" />`;
+      image = '<div align="center" style="margin:24px 0;">' +
+        '<table role="presentation" align="center" width="320" cellpadding="0" cellspacing="0" style="width:100%;max-width:320px;table-layout:fixed;border:1px solid #bec8c0;background-color:#ffffff;">' +
+        '<tr><td height="16" style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr>' +
+        '<tr><td align="center" style="text-align:center;">' +
+        `<img src="${escapeHtml(url.href)}" alt="${escapeHtml(item)}" width="318" style="display:block;margin:0 auto;width:auto;max-width:100%;height:auto;max-height:480px;" />` +
+        '</td></tr><tr><td height="24" style="height:24px;font-size:0;line-height:0;">&nbsp;</td></tr>' +
+        '</table></div>';
     }
   } catch { /* Items without a valid image still receive their price alert. */ }
+
   return {
-    subject: `Keepers ${label.toLowerCase()}: your target was reached`,
-    text: `${label}: ${job.item_name} is now ${price} in the Keepers catalog.\n` +
-      `Your target was ${target}.\n`,
+    subject: `Keepers price alert for ${item}`,
+    text: [
+      reason,
+      `${priceUpdate} ${price}. Your target was ${target}.`,
+      `Open Keepers at ${keepersUrl} and tap the bell to see your price alerts.`,
+      preferences,
+    ].join('\n\n'),
     html: '<!doctype html><html lang="en"><head><meta charset="utf-8" />' +
       '<meta name="viewport" content="width=device-width, initial-scale=1" /></head>' +
       '<body style="margin:0;padding:24px;background:#ffffff;color:#18211e;font-family:Arial,sans-serif;">' +
-      '<main style="max-width:560px;margin:0 auto;line-height:1.6;">' +
-      `<h1 style="font-size:24px;line-height:1.3;margin:0 0 16px;">${label}</h1>` +
-      `<p>${escapeHtml(job.item_name)} is now <strong>${price}</strong> in the Keepers catalog.</p>` +
-      `<p>Your target was ${target}.</p>${image}</main></body></html>`,
+      '<div style="max-width:520px;margin:0 auto;border-top:4px solid #1e6b4c;line-height:1.6;overflow-wrap:anywhere;">' +
+      '<p style="font-size:17px;font-weight:bold;color:#1e6b4c;margin:16px 0 20px;">Keepers</p>' +
+      '<h1 style="font-size:26px;line-height:1.3;margin:0 0 16px;">Your price alert</h1>' +
+      `<p>${escapeHtml(reason)}</p>` +
+      `<p>${priceUpdate} <strong>${price}</strong>. Your target was ${target}.</p>` +
+      image +
+      `<p>Open Keepers at <a href="${keepersUrl}" style="color:#1e6b4c;text-decoration:underline;">keepers.fashion</a> and tap the bell to see your price alerts.</p>` +
+      `<p style="border-top:1px solid #d9e2dc;margin:24px 0 0;padding-top:16px;font-size:14px;color:#526b5c;">${preferences}</p>` +
+      '</div></body></html>',
   };
 }
 

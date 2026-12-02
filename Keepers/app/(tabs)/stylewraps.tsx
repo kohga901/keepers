@@ -328,7 +328,6 @@ export default function StyleWraps() {
                   <View key={pick.id} style={[styles.pickCard, { width: cardWidth }]}>
                     <Pressable accessibilityRole="link" accessibilityLabel={`Open the store page for ${pick.name}`} onPress={() => void openStorePage(pick.itemUrl)} style={({ pressed }) => pressed && styles.pressed}>
                       <Image source={{ uri: pick.imageUrl }} style={styles.pickImage} contentFit="cover" accessibilityLabel={pick.name} />
-                      <View style={styles.newBadge}><Ionicons name="sparkles" size={11} color={BUTTON_TEXT} /><Text style={styles.newBadgeText}>NEW</Text></View>
                       {price && <View style={styles.pricePill}><Text style={styles.pricePillText}>{price}</Text></View>}
                     </Pressable>
                     <View style={styles.pickBody}>
@@ -493,8 +492,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
   pickCard: { borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 18, overflow: 'hidden' },
   pickImage: { width: '100%', aspectRatio: 0.8, backgroundColor: theme.subtleBg },
-  newBadge: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.accentGold },
-  newBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: BUTTON_TEXT },
   pricePill: { position: 'absolute', bottom: 10, right: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.92)' },
   pricePillText: { fontSize: 12, fontWeight: '700', color: BUTTON_TEXT },
   pickBody: { padding: 12, gap: 10, flexGrow: 1 },

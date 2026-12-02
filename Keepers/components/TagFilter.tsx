@@ -85,7 +85,7 @@ export const TagFilter: React.FC<Props> = ({ tags, filter, onChange }) => {
               </Pressable>
             </View>
 
-            <ScrollView>
+            <ScrollView showsVerticalScrollIndicator={false}>
               <View style={styles.group}>
                 <Text style={[styles.groupTitle, { color: theme.mutedText }]}>Gender</Text>
                 <View

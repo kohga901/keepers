@@ -12,28 +12,39 @@ const job = { notification_id: 'notice-1', lease_id: 'lease-1', recipient: 'alic
   item_name: 'Linen shirt', price: '25.00', target_price: '30.00', direction: 'decrease',
   item_img: 'https://example.com/shirt.jpg' };
 
-test('email subject, text and HTML identify both alert directions and include the item image', () => {
-  for (const direction of ['increase', 'decrease']) {
+test('email explains the alert, shows the item photo and both prices, and points to Keepers', () => {
+  for (const [direction, priceUpdate] of [
+    ['increase', 'The price rose to'], ['decrease', 'The price dropped to'], [null, 'The latest price is'],
+  ]) {
     const email = createPriceAlertEmail({ ...job, direction });
-    assert.match(email.subject, new RegExp(`price ${direction}`));
-    assert.match(email.text, new RegExp(`Price ${direction}: Linen shirt`));
-    assert.match(email.html, new RegExp(`>Price ${direction}</h1>`));
-    assert.match(email.html, /<img src="https:\/\/example.com\/shirt.jpg" alt="Linen shirt"/);
-    assert.match(email.text, /Your target was \$30.00/);
+    assert.equal(email.subject, 'Keepers price alert for Linen shirt');
+    for (const body of [email.text, email.html]) {
+      assert.ok(body.includes('You set a price alert for Linen shirt in Keepers.'));
+      assert.ok(body.includes('Settings → Notifications → Price alert emails'));
+    }
+    assert.ok(email.text.includes(`${priceUpdate} $25.00. Your target was $30.00.`));
+    assert.ok(email.html.includes(`${priceUpdate} <strong>$25.00</strong>. Your target was $30.00.`));
+    assert.ok(email.text.includes('https://keepers.fashion/'));
+    assert.deepEqual([...email.html.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['https://keepers.fashion/']);
+    assert.ok(email.html.includes(`<img src="${job.item_img}" alt="Linen shirt"`));
   }
-  assert.match(createPriceAlertEmail({ ...job, direction: null }).subject, /price alert/);
 });
 
-test('email HTML escapes catalog content and omits missing or unsafe image URLs', () => {
-  const email = createPriceAlertEmail({ ...job, item_name: '<img src=x onerror="bad"> & Shirt',
+test('email normalizes line breaks in catalog names and escapes the HTML', () => {
+  const email = createPriceAlertEmail({ ...job, item_name: '  <img src=x onerror="bad">\r\n& Shirt  ',
     item_img: 'https://example.com/shirt.jpg?a=1&b="bad"' });
+  assert.equal(email.subject, 'Keepers price alert for <img src=x onerror="bad"> & Shirt');
   assert.ok(email.html.includes('&lt;img src=x onerror=&quot;bad&quot;&gt; &amp; Shirt'));
   assert.ok(email.html.includes('?a=1&amp;b=%22bad%22'));
   assert.ok(!email.html.includes('<img src=x'));
+  assert.equal(createPriceAlertEmail({ ...job, item_name: '  ' }).subject, 'Keepers price alert for an item you watch');
+});
+
+test('missing or unsafe product photos leave the alert readable', () => {
   for (const item_img of [null, '', 'not a URL', 'javascript:alert(1)', 'data:image/png;base64,abc', 'http://example.com/image.jpg', 'https://user:password@example.com/image.jpg']) {
-    const result = createPriceAlertEmail({ ...job, item_img });
-    assert.ok(!result.html.includes('<img'));
-    assert.match(result.text, /Linen shirt/);
+    const email = createPriceAlertEmail({ ...job, item_img });
+    assert.doesNotMatch(email.html, /<img\b/);
+    assert.ok(email.html.includes('You set a price alert for Linen shirt in Keepers.'));
   }
 });
 
@@ -75,9 +86,11 @@ test('email delivery uses persisted recipient, stable idempotency key and acknow
   assert.equal(calls[0].options.headers.Authorization, undefined);
   assert.equal(calls[2].options.headers['Idempotency-Key'], 'price-alert/notice-1');
   assert.deepEqual(calls[2].body.to, ['alice@example.com']);
-  assert.match(calls[2].body.text, /Linen shirt is now \$25.00/);
-  assert.match(calls[2].body.subject, /price decrease/);
-  assert.match(calls[2].body.html, /<img src="https:\/\/example.com\/shirt.jpg"/);
+  assert.equal(calls[2].body.from, config.PRICE_ALERT_EMAIL_FROM);
+  const email = createPriceAlertEmail(job);
+  assert.equal(calls[2].body.subject, email.subject);
+  assert.equal(calls[2].body.text, email.text);
+  assert.equal(calls[2].body.html, email.html);
   assert.deepEqual(calls[3].body, { p_notification_id: 'notice-1', p_lease_id: 'lease-1', p_error: null });
 });
 
