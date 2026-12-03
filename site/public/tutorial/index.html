@@ -8,6 +8,8 @@
   <title>Your first keepers — User tutorial</title>
   <link rel="icon" href="/images/favicon.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/tutorial/walkthroughs.css">
+  <script src="/tutorial/walkthroughs.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -17,6 +19,20 @@
   </div></header>
   <main id="main" class="wrap" tabindex="-1">
     <div class="page-heading"><h1>Your first keepers<br>start here.</h1><p class="intro">From your first swipe to a saved favorite. This walkthrough follows the web app; the same main gestures also work on mobile.</p><div class="actions"><a class="button" href="https://keepers.fashion">Open Keepers <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a><span>All you need: a browser, internet, and an email address.</span></div></div>
+    <section class="app-tours" id="app-tutorials" aria-labelledby="app-tours-title">
+      <h2 id="app-tours-title">Take the in-app tours</h2>
+      <p>Browse the app’s walkthroughs here, including History’s price alerts. Choose a tour, then move through each step at your own pace. You can also replay these tours in the app’s Settings.</p>
+      <div id="tour-player">
+        <div class="tour-picker" role="group" aria-label="Choose a tutorial">
+          <button type="button" data-tour="welcome" aria-pressed="true">Getting started <span>7 steps</span></button>
+          <button type="button" data-tour="history" aria-pressed="false">History <span>7 steps</span></button>
+          <button type="button" data-tour="graph" aria-pressed="false">Style map <span>6 steps</span></button>
+        </div>
+        <iframe id="tour-frame" class="tour-frame" src="/tutorial/player/?tour=welcome" title="Keepers getting started tutorial" width="760" height="760" loading="lazy"></iframe>
+      </div>
+      <noscript><p>The animated tours need JavaScript. The complete written guide is below.</p></noscript>
+      <p class="tour-guide-link"><a href="#account">Prefer to read? Follow the written guide below.</a></p>
+    </section>
     <div class="tutorial-layout">
       <nav class="contents" aria-label="Tutorial contents"><h2>In this walkthrough</h2><ol><li><a href="#account">Create an account</a></li><li><a href="#swipe">Find your style</a></li><li><a href="#filter">Refine your feed</a></li><li><a href="#history">Revisit your likes</a></li><li><a href="#map">Explore the map</a></li><li><a href="#shop">Find and shop</a></li></ol><a class="text-link" href="#help">Need a hand?</a></nav>
       <div class="tutorial-body">

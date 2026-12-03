@@ -24,12 +24,35 @@ asset and navigation URLs are relative to the domain root.
 | `public/index.html` | About / landing page |
 | `public/team/index.html` | Team profiles |
 | `public/tutorial/index.html` | User walkthrough |
+| `public/tutorial/walkthroughs.js` | Selects which app tutorial the embedded player opens |
+| `public/tutorial/walkthroughs.css` | Tutorial picker and embedded player sizing |
+| `public/tutorial/player/` | Prebuilt app tutorial screen, fonts, and icons; regenerate rather than edit |
 | `public/styles.css` | Shared layout, typography, and responsive styles |
 | `public/images/` | Keepers branding; add real headshots and screenshots here |
 | `public/fonts/` | Self-hosted Public Sans fonts and their license |
 
 Navigation and footer markup are deliberately repeated in three small HTML files.
-Update all three when changing shared links. The site works without JavaScript.
+Update all three when changing shared links. The animated tours embed the app's
+actual `Tutorial`, demo components, and `TUTORIALS` step definitions. They include
+the same fonts, icons, animations, navigation, and finish labels. The player
+needs JavaScript; the written guide and other pages work without it.
+
+### Rebuild the embedded app tutorials
+
+The exported player assets are included in `public/tutorial/player/`, so serving
+and deploying the static site still need no build or application credentials.
+After changing app tutorial code, regenerate those assets using the app's
+installed dependencies:
+
+```powershell
+cd Keepers/tutorial-site
+$env:EXPO_NO_DOTENV = '1'
+npm run build
+```
+
+The standalone entry is `Keepers/components/tutorial/SiteTutorials.tsx`. It loads
+only tutorials, theme support, and fonts, with no sign-in or backend connection.
+Commit the regenerated `site/public/tutorial/player/` assets with tutorial edits.
 
 ### Finish team profiles before submission
 
