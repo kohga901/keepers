@@ -24,6 +24,7 @@ asset and navigation URLs are relative to the domain root.
 | `public/index.html` | About / landing page |
 | `public/team/index.html` | Team profiles |
 | `public/tutorial/index.html` | User walkthrough |
+| `public/terms/index.html` | Public Terms of Service; text matches `Keepers/constants/termsOfService.ts` |
 | `public/tutorial/walkthroughs.js` | Selects which app tutorial the embedded player opens |
 | `public/tutorial/walkthroughs.css` | Tutorial picker and embedded player sizing |
 | `public/tutorial/player/` | Prebuilt app tutorial screen, fonts, and icons; regenerate rather than edit |
@@ -31,8 +32,11 @@ asset and navigation URLs are relative to the domain root.
 | `public/images/` | Keepers branding; add real headshots and screenshots here |
 | `public/fonts/` | Self-hosted Public Sans fonts and their license |
 
-Navigation and footer markup are deliberately repeated in three small HTML files.
-Update all three when changing shared links. The animated tours embed the app's
+Navigation and footer markup are deliberately repeated in four small HTML files.
+Keep the footer identical on all four pages, including each page's own link.
+Update all four when changing shared links. Keep the public terms text and last
+updated date aligned with `Keepers/constants/termsOfService.ts` when terms change.
+The animated tours embed the app's
 actual `Tutorial`, demo components, and `TUTORIALS` step definitions. They include
 the same fonts, icons, animations, navigation, and finish labels. The player
 needs JavaScript; the written guide and other pages work without it.
