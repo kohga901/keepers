@@ -2,7 +2,7 @@
  * File: HistoryDemos.tsx
  * Description: Looping animations for the History tab tutorial, acted out on miniature copies of the
  *              liked grid's cards: the Liked/Disliked toggle with counts, opening an item, removing it
- *              with the corner button, and the hiding header.
+ *              with the corner button, price alerts, and the hiding header.
  * Author: Kai Markley
  * Date: 2026-10-20
  */
@@ -214,6 +214,69 @@ export function HistoryDetailDemo() {
           </View>
         </Animated.View>
       </Animated.View>
+    </View>
+  );
+}
+
+export function HistoryPriceAlertDemo() {
+  const { theme } = useAppTheme();
+  const progress = useLoop(2000, 800);
+  const buttonScale = progress.interpolate({ inputRange: [0, 0.4, 0.5, 0.6, 1], outputRange: [1, 1, 0.96, 1, 1] });
+  const saved = progress.interpolate({ inputRange: [0, 0.6, 0.75, 1], outputRange: [0, 0, 1, 1] });
+
+  return (
+    <View style={styles.stage}>
+      <View style={[styles.alertPanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Text style={[styles.popupName, { color: theme.text }]}>Linen Overshirt · $50.00</Text>
+        <Text style={[styles.alertTitle, { color: theme.text }]}>Price alert</Text>
+        <Text style={[styles.alertText, { color: theme.secondaryText }]}>Target price (USD)</Text>
+        <View style={[styles.alertInput, { backgroundColor: theme.background, borderColor: theme.border }]}>
+          <Text style={[styles.alertTitle, { color: theme.text }]}>40.00</Text>
+        </View>
+        <Animated.View style={[styles.alertButton, { backgroundColor: theme.emphasis, transform: [{ scale: buttonScale }] }]}>
+          <Text style={[styles.storeButtonText, { color: '#FFFFFF' }]}>Set price alert</Text>
+        </Animated.View>
+        <Animated.View style={[styles.alertRow, { opacity: saved }]}>
+          <Ionicons name="checkmark-circle-outline" size={16} color={theme.text} />
+          <Text style={[styles.alertText, { color: theme.text }]}>Watching for $40.00 or less</Text>
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+export function HistoryAlertsBellDemo() {
+  const { theme } = useAppTheme();
+  const progress = useLoop(1800, 800);
+  const update = progress.interpolate({ inputRange: [0, 0.25, 0.5, 1], outputRange: [0, 0, 1, 1] });
+
+  return (
+    <View style={styles.stage}>
+      <View style={[styles.alertPanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={styles.alertHeading}>
+          <Text style={[styles.alertTitle, { color: theme.text }]}>History</Text>
+          <View>
+            <Ionicons name="notifications-outline" size={26} color={theme.text} />
+            <Animated.View style={[styles.alertBadge, { backgroundColor: theme.emphasis, opacity: update }]}>
+              <Text style={styles.alertBadgeText}>1</Text>
+            </Animated.View>
+          </View>
+        </View>
+        <View style={[styles.alertTabs, { borderColor: theme.border }]}>
+          <Text style={[styles.storeButtonText, { color: theme.text }]}>Notifications</Text>
+          <Text style={[styles.storeButtonText, { color: theme.secondaryText }]}>Watching</Text>
+        </View>
+        <Animated.View style={[styles.alertRow, { opacity: update, transform: [{ translateY: update.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}>
+          <Ionicons name="trending-down" size={24} color={theme.text} />
+          <View style={styles.alertContent}>
+            <Text style={[styles.alertText, { color: theme.secondaryText }]}>Price dropped</Text>
+            <Text style={[styles.popupName, { color: theme.text }]}>Linen Overshirt</Text>
+            <Text style={[styles.alertTitle, { color: theme.text }]}>$40.00</Text>
+            <Text style={[styles.alertText, { color: theme.secondaryText }]}>Target $40.00</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={theme.secondaryText} />
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -452,6 +515,66 @@ const styles = StyleSheet.create({
   },
   storeButtonText: {
     fontSize: 11,
+    fontWeight: '700',
+  },
+  alertPanel: {
+    width: 250,
+    maxWidth: '100%',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 16,
+    gap: 10,
+  },
+  alertTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  alertText: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  alertInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+  },
+  alertButton: {
+    borderRadius: 10,
+    padding: 12,
+    alignItems: 'center',
+  },
+  alertRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  alertHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  alertTabs: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  alertContent: {
+    flex: 1,
+    gap: 4,
+  },
+  alertBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -5,
+    minWidth: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  alertBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    lineHeight: 16,
     fontWeight: '700',
   },
   phone: {

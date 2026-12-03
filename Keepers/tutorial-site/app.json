@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "Keepers tutorials",
+    "slug": "keepers-tutorials",
+    "web": { "output": "single" },
+    "experiments": { "baseUrl": "/tutorial/player", "reactCompiler": true }
+  }
+}

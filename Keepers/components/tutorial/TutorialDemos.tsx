@@ -388,7 +388,8 @@ const styles = StyleSheet.create({
   gestureHint: {
     position: 'absolute',
     bottom: 4,
-    right: 16,
+    left: '50%',
+    marginLeft: CARD_WIDTH / 2 + 8,
     borderWidth: 1,
     borderRadius: 18,
     padding: 6,

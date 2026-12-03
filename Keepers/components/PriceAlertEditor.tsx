@@ -36,7 +36,6 @@ export function PriceAlertEditor({ itemId, price }: { itemId: string; price: str
     <Text style={[styles.title, { color: theme.text }]}>Price alert</Text>
     {current === null && <Text style={{ color: theme.text }}>This item needs a supported USD price before you can set an alert.</Text>}
     {existing && <Text style={{ color: theme.text }}>Watching for {formatAlertPrice(existing.target_price)} or {existing.direction === 'increase' ? 'more' : 'less'}.</Text>}
-    <Text style={{ color: theme.text }}>Choose a target above or below the current catalog price for an alert</Text>
     <Text style={{ color: theme.text }}>Target price (USD)</Text>
     <TextInput value={target} onChangeText={setDraft} placeholder="e.g. 25.00"
       placeholderTextColor={theme.mutedText} keyboardType="decimal-pad" maxLength={16}
