@@ -1,4 +1,4 @@
-.app-tours { padding-block: 1rem 3rem; scroll-margin-top: 2rem; }
+.app-tours { scroll-margin-top: 2rem; }
 .app-tours > p { margin-top: 1rem; color: var(--muted); }
 .tour-picker { display: flex; gap: .5rem; max-width: 760px; margin: 2rem auto 0; border-bottom: 1px solid var(--line); }
 .tour-picker button { flex: 1; padding: 1rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
@@ -8,7 +8,17 @@
 .tour-picker span { margin-left: .5rem; font-size: .8rem; font-weight: 400; white-space: nowrap; }
 .tour-frame { display: block; width: 100%; max-width: 760px; height: 760px; margin-inline: auto; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--cream); }
 .app-tours .tour-guide-link { font-size: .9rem; }
+.contents .walkthrough-groups { list-style: none; padding: 0; margin: 1rem 0; }
+.contents .walkthrough-groups > li + li { margin-top: 1.25rem; }
+.contents .guide-group-link { font-weight: 600; }
+.contents .walkthrough-groups ul, .contents .walkthrough-groups ol { display: block; margin: .4rem 0 0; padding-left: 1.2rem; }
+.contents .walkthrough-groups li li { margin-top: .2rem; }
+.written-tutorial { scroll-margin-top: 2rem; }
+.written-tutorial > h2 { font-size: clamp(1.7rem, 2.5vw, 2.3rem); margin-bottom: 1.5rem; }
+.written-tutorial .tutorial-step h3 { font-size: clamp(1.35rem, 2vw, 1.65rem); font-weight: 900; margin-bottom: 1.3rem; }
 @media (max-width: 700px) {
   .tour-picker button { padding: .8rem .3rem; font-size: .85rem; }
   .tour-picker span { display: block; margin: .2rem 0 0; font-size: .75rem; }
+  .contents .walkthrough-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .contents .walkthrough-groups > li + li { margin-top: 0; }
 }
