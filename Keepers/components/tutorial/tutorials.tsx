@@ -15,8 +15,10 @@ import {
   GraphTasteDemo,
 } from './GraphDemos';
 import {
+  HistoryAlertsBellDemo,
   HistoryDetailDemo,
   HistoryListDemo,
+  HistoryPriceAlertDemo,
   HistoryRemoveDemo,
   HistoryScrollDemo,
   HistoryToggleDemo,
@@ -56,7 +58,7 @@ export const TUTORIALS: Record<TutorialId, TutorialConfig> = {
       },
       {
         title: 'Find it anywhere',
-        body: 'Tap Find it and AI searches the web for places to buy the piece. Add your AI key in Settings first.',
+        body: 'Tap Find it and AI searches the web for places to buy the piece.',
         Demo: FindItDemo,
       },
       {
@@ -86,8 +88,18 @@ export const TUTORIALS: Record<TutorialId, TutorialConfig> = {
       },
       {
         title: 'Tap for details',
-        body: 'Tap any piece to see it up close, then tap Go to Store Page to shop it. Liked pieces also let you set a price alert.',
+        body: 'Tap any piece to see it up close, then tap Go to Store Page to shop it.',
         Demo: HistoryDetailDemo,
+      },
+      {
+        title: 'Set a price alert',
+        body: 'Open a liked piece with a USD price. Enter a target above or below its current price, then tap Set price alert. We’ll alert you when the price reaches or crosses your target.',
+        Demo: HistoryPriceAlertDemo,
+      },
+      {
+        title: 'Check the bell',
+        body: 'Tap the bell for price updates in Notifications. Watching lists your active alerts and lets you remove them. To change a target, reopen the liked piece and tap Update alert. You can manage price alert emails in Settings.',
+        Demo: HistoryAlertsBellDemo,
       },
       {
         title: 'Tap to remove',
