@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2ebdd">
-  <meta name="description" content="Meet Keepers, a University of Utah capstone project for discovering clothing through swipes, visual recommendations, and a map of your taste.">
+  <meta name="description" content="Discover clothes by swiping, save your favorites, and explore a map of your taste. Meet Keepers, a University of Utah computer science capstone project.">
   <title>Keepers — Find your next keeper</title>
   <link rel="icon" href="/images/favicon.png" type="image/png">
   <link rel="preload" href="/fonts/PublicSans-Black.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/about.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -22,40 +23,68 @@
     </div>
   </header>
   <main id="main" tabindex="-1">
-    <section class="wrap hero" aria-labelledby="hero-title">
-      <div>
+    <section class="wrap about-hero" aria-labelledby="hero-title">
+      <div class="about-hero-copy">
         <h1 id="hero-title">Like Dating<br>but for Clothes</h1>
-        <p class="intro">Clothing discovery that starts with your taste. Swipe through pieces, keep what you love, and explore a style that feels like you.</p>
-        <div class="actions"><a class="button" href="https://keepers.fashion">Find your next keeper <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a><a class="text-link" href="/tutorial/">See how it works</a></div>
-        <p class="project-note">A University of Utah computer science capstone project</p>
+        <p class="intro">Swipe through pieces, save what you love, and get recommendations shaped by your taste.</p>
+        <div class="actions">
+          <a class="button" href="https://keepers.fashion">Try Keepers <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+        </div>
       </div>
-      <figure class="brand-figure">
-        <img class="brand-art" src="/images/keepers-mark.png" alt="Keepers’ green hanger and heart logo" width="1024" height="1024" fetchpriority="high">
-        <figcaption><span>A place for your next favorite.</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></figcaption>
+      <figure class="about-feature-figure">
+        <div class="preview-stage preview-stage-feed">
+          <iframe class="preview-frame" src="/tutorial/player/?preview=swiper" title="Sample Swiper screen showing an olive canvas work jacket" tabindex="-1" inert></iframe>
+        </div>
       </figure>
     </section>
-    <section class="section wrap split" aria-labelledby="problem-title">
-      <h2 id="problem-title">Your style is more than a search term.</h2>
-      <div class="prose">
-        <p>Finding clothes online often means sorting through pages of items or trying to put a visual preference into words. You might recognize something you love long before you know what to search for.</p>
-        <p>Keepers makes that recognition the starting point. Browse clothing one piece at a time, swipe right to like it, or swipe left to pass. Those choices help shape recommendations around your preferences, so discovery starts with the clothes themselves.</p>
-        <p>The project brings together a clothing catalog, image-based recommendations, and an interactive view of your taste. It is built for people who want to explore what they like and return to the pieces worth keeping.</p>
+    <section id="inside-keepers" class="section wrap about-showcase" aria-labelledby="experience-title">
+      <div class="about-section-heading">
+        <h2 id="experience-title">A better way to browse clothes</h2>
+      </div>
+      <div class="about-previews">
+        <article>
+          <div class="preview-stage preview-stage-history">
+            <iframe class="preview-frame" src="/tutorial/player/?preview=history" title="Sample History screen showing a liked sweater and jeans" loading="lazy" tabindex="-1" inert></iframe>
+          </div>
+          <h3>Come back to your favorites</h3>
+          <p>History keeps your likes together. Open a saved piece to revisit its store listing or set a price alert on eligible items.</p>
+        </article>
+        <article>
+          <div class="preview-stage preview-stage-graph">
+            <iframe class="preview-frame" src="/tutorial/player/?preview=graph" title="Sample Graph screen showing clusters of clothing and a blue taste marker" loading="lazy" tabindex="-1" inert></iframe>
+          </div>
+          <h3>See where your taste takes you</h3>
+          <p>The Graph puts similar-looking pieces near each other. See how your taste moves as you like more pieces, or use Find it to look for places to buy one.</p>
+        </article>
       </div>
     </section>
-    <section class="section wrap" aria-labelledby="experience-title">
-      <h2 id="experience-title">Discover. Keep. Come back to it.</h2>
-      <div class="feature-list">
-        <div class="feature"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4 4 2 4-2 5 4-3 4-2-1v10H8V11l-2 1-3-4Z"/></svg><h3>A feed you can feel out</h3><p>Swipe through clothing and filter your feed by the available styles, colors, and categories. Your likes and passes give Keepers feedback on your taste.</p></div>
-        <div class="feature"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><h3>The good ones, saved</h3><p>Revisit your liked pieces in History, open a store listing, or set a price alert. Use Find it to look for places to buy a piece.</p></div>
-        <div class="feature"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Zm6-3v15m6-12v15"/></svg><h3>A map of your taste</h3><p>Explore a visual clothing map where similar-looking pieces sit near one another. See how your taste moves as you like more items.</p></div>
+    <section class="section wrap about-style-wrap" aria-labelledby="style-wrap-title">
+      <div class="about-style-wrap-copy">
+        <h2 id="style-wrap-title">Your style, all wrapped up</h2>
+        <div class="prose">
+          <p>Your Style Wrap turns your likes and passes into a personal recap. Discover the styles you return to, explore your color palette, and see the shapes and fits that catch your eye.</p>
+        </div>
       </div>
+      <figure class="about-feature-figure">
+        <div class="preview-stage">
+          <iframe class="preview-frame" src="/tutorial/player/?preview=stylewraps" title="Sample Style Wrap showing a personal style recap" loading="lazy" tabindex="-1" inert></iframe>
+        </div>
+      </figure>
     </section>
-    <section class="section tech-section" aria-labelledby="technology-title">
+    <section class="section tech-section" aria-labelledby="summary-title">
       <div class="wrap">
-        <div class="split"><h2 id="technology-title">What makes a keeper?</h2><div class="prose"><p>Behind the swipe, image embeddings represent visual features of clothing. The recommendation system uses these representations alongside user feedback to help find pieces to explore next.</p><p>Keepers uses an Expo and React Native frontend for web and mobile, a Python FastAPI backend, and Supabase for authentication and data. Image processing and machine learning pipelines prepare the clothing data used by the application.</p></div></div>
+        <div class="about-section-heading">
+          <div><h2 id="summary-title">About the application</h2><p class="summary-project">A University of Utah computer science capstone project</p><a class="text-link" href="/team/">Meet the capstone team</a></div>
+          <div class="prose">
+            <p>Keepers addresses the difficulty of finding clothing that matches a shopper’s preferences across large online catalogs. The system combines a React Native frontend, a FastAPI backend, and Supabase-hosted database to deliver personalized clothing recommendations.</p>
+            <p>Our image processing pipelines generate visual embeddings of catalog items, which the recommendation engine combines with users’ swipe-based like and dislike feedback to suggest relevant clothing. Users refine recommendations through style, category, color, gender, and price filters.</p>
+            <p>While browsing, users can save items for later, and open original retailer listings for direct purchasing. Keepers also provides price alerts, AI-assisted shopping lookup, and an interactive similarity map that visualizes relationships between clothing items and user preferences.</p>
+            <p>Together, these capabilities support a clothing discovery workflow that connects visual browsing, personalized recommendations, and purchase research within one application.</p>
+          </div>
+        </div>
       </div>
     </section>
-    <section class="wrap closing" aria-labelledby="try-title"><div><h2 id="try-title">Find something worth keeping.</h2><p>Open the web app, create an account, and start exploring.</p></div><a class="button button-light" href="https://keepers.fashion">Try Keepers <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></section>
+    <section class="wrap closing" aria-labelledby="try-title"><div><h2 id="try-title">Find something worth keeping</h2><p>Open the web app, create an account, and start exploring.</p></div><a class="button button-light" href="https://keepers.fashion">Try Keepers <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></section>
   </main>
   <footer class="site-footer">
     <div class="wrap">

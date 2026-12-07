@@ -22,12 +22,13 @@ asset and navigation URLs are relative to the domain root.
 | File | Content |
 | --- | --- |
 | `public/index.html` | About / landing page |
+| `public/about.css` | About layout and app preview frames |
 | `public/team/index.html` | Team profiles |
 | `public/tutorial/index.html` | User walkthrough |
 | `public/terms/index.html` | Public Terms of Service; text matches `Keepers/constants/termsOfService.ts` |
 | `public/tutorial/walkthroughs.js` | Selects which app tutorial the embedded player opens |
 | `public/tutorial/walkthroughs.css` | Tutorial picker and embedded player sizing |
-| `public/tutorial/player/` | Prebuilt app tutorial screen, fonts, and icons; regenerate rather than edit |
+| `public/tutorial/player/` | Prebuilt app tutorials and About previews; regenerate rather than edit |
 | `public/styles.css` | Shared layout, typography, and responsive styles |
 | `public/images/` | Keepers branding; add real headshots and screenshots here |
 | `public/fonts/` | Self-hosted Public Sans fonts and their license |
@@ -41,7 +42,7 @@ actual `Tutorial`, demo components, and `TUTORIALS` step definitions. They inclu
 the same fonts, icons, animations, navigation, and finish labels. The player
 needs JavaScript; the written guide and other pages work without it.
 
-### Rebuild the embedded app tutorials
+### Rebuild the embedded app tutorials and previews
 
 The exported player assets are included in `public/tutorial/player/`, so serving
 and deploying the static site still need no build or application credentials.
@@ -54,9 +55,12 @@ $env:EXPO_NO_DOTENV = '1'
 npm run build
 ```
 
-The standalone entry is `Keepers/components/tutorial/SiteTutorials.tsx`. It loads
-only tutorials, theme support, and fonts, with no sign-in or backend connection.
-Commit the regenerated `site/public/tutorial/player/` assets with tutorial edits.
+The standalone entry is `Keepers/components/tutorial/SiteTutorials.tsx`. About
+previews render the production Swiper, History, Graph, and Style Wraps screens.
+The standalone Metro config supplies sample data and dollar prices with
+generated garment photos and the app's bundled graph coordinates. The player
+requires no sign-in or backend connection. Commit the regenerated
+`site/public/tutorial/player/` assets when changing its shared components or demos.
 
 ### Finish team profiles before submission
 

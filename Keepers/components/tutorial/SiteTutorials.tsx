@@ -7,14 +7,36 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { fontAssets } from '../../constants/fonts';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { Text } from '../Text';
+import { SitePreviews } from './SitePreviews';
 import { Tutorial } from './Tutorial';
 import { TUTORIALS, type TutorialId } from './tutorials';
 
+const previewFonts = {
+  PublicSans_400Regular: fontAssets.PublicSans_400Regular,
+  PublicSans_500Medium: fontAssets.PublicSans_500Medium,
+  PublicSans_600SemiBold: fontAssets.PublicSans_600SemiBold,
+  PublicSans_700Bold: fontAssets.PublicSans_700Bold,
+  PublicSans_900Black: fontAssets.PublicSans_900Black,
+  GeorgiaProBold: fontAssets.GeorgiaProBold,
+  GeorgiaProItalic: fontAssets.GeorgiaProItalic,
+};
+
 function SiteTutorials() {
-  const [loaded, error] = useFonts(fontAssets);
+  const query = new URLSearchParams(window.location.search);
+  const preview = query.get('preview');
+  const isPreview = preview === 'swiper' || preview === 'history' || preview === 'graph' || preview === 'stylewraps';
+  const [loaded, error] = useFonts(isPreview ? previewFonts : fontAssets);
   const [visible, setVisible] = useState(true);
   const { theme } = useAppTheme();
-  const requested = new URLSearchParams(window.location.search).get('tour');
+  if (isPreview) {
+    if (loaded) return <SitePreviews screen={preview} />;
+    return (
+      <View style={[styles.page, { backgroundColor: theme.background }]}>
+        {error ? <Text style={{ color: theme.text }}>This app preview could not load.</Text> : <ActivityIndicator color={theme.text} accessibilityLabel="Loading app preview" />}
+      </View>
+    );
+  }
+  const requested = query.get('tour');
   const id: TutorialId = requested === 'history' || requested === 'graph' ? requested : 'welcome';
 
   return (
