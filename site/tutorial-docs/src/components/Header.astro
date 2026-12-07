@@ -1,5 +1,4 @@
 ---
-import Search from '@astrojs/starlight/components/Search.astro';
 import legacyLinks from '../data/legacy-links.json';
 import sectionRedirects from '../data/section-redirects.json';
 ---
@@ -9,12 +8,11 @@ import sectionRedirects from '../data/section-redirects.json';
     <img src="/images/keepers-mark.png" width="42" height="42" alt="" />
     <span>KEEPERS</span>
   </a>
-  <Search />
   <nav class="site-nav" aria-label="Main navigation">
-    <a class="site-section-link" href="/">About</a>
-    <a class="site-section-link" href="/team/">Team</a>
-    <a class="site-section-link" href="/tutorial/" aria-current="page">Tutorial</a>
-    <a class="open-app" href="https://keepers.fashion">Try Keepers</a>
+    <a href="/">About</a>
+    <a href="/team/">Team</a>
+    <a href="/tutorial/" aria-current="page">Tutorial</a>
+    <a class="button" href="https://keepers.fashion">Try Keepers <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></a>
   </nav>
 </div>
 

@@ -29,10 +29,12 @@
   --sl-color-hairline: #c7cfbf;
   --sl-color-hairline-light: #c7cfbf;
   --sl-color-hairline-shade: #c7cfbf;
-  --sl-nav-height: 5.25rem;
+  --sl-nav-height: 101px;
+  --keepers-guide-menu-height: 0px;
   --sl-sidebar-width: 16rem;
   --sl-content-width: 47rem;
   scrollbar-color: var(--sage) var(--cream);
+  overflow-y: scroll;
 }
 ::selection { background: #ffba00; color: var(--green); }
 h1, h2, h3 { color: var(--green); letter-spacing: -.035em; }
@@ -49,18 +51,21 @@ h2, h3 { font-weight: 600; }
 .sidebar-content a[aria-current='page'] { color: #fff; background: var(--green); }
 a { text-underline-offset: .2em; }
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
-.keepers-docs-header { display: flex; align-items: center; justify-content: space-between; height: 100%; gap: 1.5rem; min-width: 0; }
+.header { padding: 0; }
+.main-frame { padding-top: calc(var(--sl-nav-height) + var(--keepers-guide-menu-height)); }
+.sidebar-pane { inset-block-start: calc(var(--sl-nav-height) + var(--keepers-guide-menu-height)); }
+.keepers-docs-header { display: flex; align-items: center; justify-content: space-between; width: calc(100% - 48px); margin-inline: auto; min-height: 100px; gap: 2rem; line-height: 1.7; }
 .wordmark { display: inline-flex; align-items: center; gap: .65rem; color: var(--green); text-decoration: none; flex-shrink: 0; }
-.wordmark img { width: 42px; height: 42px; border-radius: 9px; }
+.wordmark img { display: block; width: 42px; height: 42px; border-radius: 9px; }
 .wordmark span { font-size: 1.05rem; font-weight: 900; letter-spacing: .23em; }
-.site-nav { display: flex; align-items: center; gap: 1.5rem; flex-shrink: 0; }
-.site-nav a { color: var(--green); font-size: .9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.site-nav a[aria-current] { text-decoration: underline; text-underline-offset: .6rem; }
-.open-app { display: inline-flex; align-items: center; min-height: 44px; padding: .65rem 1rem; color: #fff; background: var(--green); border-radius: 8px; }
-.open-app:hover { background: var(--ink); }
-.site-nav .open-app { color: #fff; }
-site-search { flex: 1; max-width: 25rem; }
-site-search button[data-open-modal] { width: 100%; }
+.site-nav { display: flex; align-items: center; gap: 2rem; }
+.site-nav a { color: var(--green); font-size: .9rem; font-weight: 600; text-decoration: none; padding-block: .65rem; }
+.site-nav a[aria-current='page'] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .6rem; }
+.site-nav a:hover { text-decoration: underline; text-underline-offset: .6rem; }
+.site-nav .button { display: inline-flex; align-items: center; justify-content: center; gap: .7rem; min-height: 48px; padding: .75rem 1.25rem; border: 1px solid var(--green); border-radius: 8px; color: var(--white); background: var(--green); font-size: .95rem; font-weight: 600; line-height: 1.4; text-decoration: none; transition: background .18s, box-shadow .18s; }
+.site-nav .button:hover { background: var(--ink); box-shadow: 0 4px 12px #234b3820; text-decoration: none; }
+.site-nav .button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.guide-menu-toggle { display: none; }
 .sl-markdown-content .expected { padding: .15rem 0 .15rem 1rem; border-left: 1px solid var(--sage); color: var(--sl-color-gray-2); }
 .guide-topics { margin-block: 2rem; }
 .guide-topics .guide-topic { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: baseline; padding: 1.5rem 0; border-top: 1px solid var(--line); color: var(--green); text-decoration: none; }
@@ -70,7 +75,7 @@ site-search button[data-open-modal] { width: 100%; }
 .topic-description { display: block; padding-top: .4rem; font-size: .95rem; color: var(--sl-color-gray-2); line-height: 1.6; }
 .topic-arrow { width: 20px; height: 20px; align-self: center; }
 .guide-topic:hover .topic-title { text-decoration: underline; text-underline-offset: .2em; }
-main:has(.guide-topics) { display: flex; flex-direction: column; min-height: calc(100svh - var(--sl-nav-height)); }
+main:has(.guide-topics) { display: flex; flex-direction: column; min-height: calc(100svh - var(--sl-nav-height) - var(--keepers-guide-menu-height)); }
 main:has(.guide-topics) > .content-panel:last-child { display: flex; flex-direction: column; flex: 1; }
 main:has(.guide-topics) > .content-panel:last-child > .sl-container { display: flex; flex-direction: column; flex: 1; width: 100%; }
 main:has(.guide-topics) .sl-markdown-content { display: flex; align-items: center; flex: 1; }
@@ -95,17 +100,23 @@ main:has(.guide-topics) .keepers-docs-footer { margin-top: 1.5rem; }
 .guide-pagination .pagination-links .link-title { color: var(--cream); font-size: 1.25rem; font-weight: 600; }
 .guide-pagination .pagination-links a:hover { background: var(--ink); border-color: var(--ink); }
 .guide-pagination:empty { display: none; }
-@media (max-width: 1200px) { .site-section-link { display: none; } }
+@media (max-width: 49.999rem) {
+  :root, :root[data-theme='light'] { --keepers-guide-menu-height: 44px; }
+  .guide-menu-toggle { position: fixed; inset-inline: 0; top: var(--sl-nav-height); z-index: var(--sl-z-index-navbar); display: flex; align-items: center; gap: .5rem; width: 100%; height: var(--keepers-guide-menu-height); padding: 0 32px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--green); background: var(--cream); font: 600 .85rem 'Public Sans', sans-serif; cursor: pointer; }
+  .guide-menu-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  body:has(#starlight__sidebar:popover-open) { overflow: hidden; }
+}
 @media (max-width: 700px) {
-  :root { --sl-nav-height: 5rem; }
-  .keepers-docs-header { gap: .75rem; }
-  .wordmark { gap: .4rem; }
-  .wordmark img { width: 30px; height: 30px; }
-  .wordmark span { font-size: .85rem; letter-spacing: .16em; }
-  .open-app { display: none; }
-  site-search { flex: 0 0 auto; }
+  :root, :root[data-theme='light'] { --sl-nav-height: 113px; }
+  .keepers-docs-header { width: calc(100% - 40px); flex-wrap: wrap; gap: .5rem; padding-block: 1rem .6rem; }
+  .wordmark img { width: 34px; height: 34px; }
+  .wordmark span { font-size: .95rem; }
+  .site-nav { width: 100%; justify-content: space-between; gap: .75rem; }
+  .site-nav a { font-size: .82rem; }
+  .site-nav .button { font-size: .8rem; min-height: 44px; padding: .6rem .85rem; }
+  .site-nav .button svg { display: none; }
+  .guide-menu-toggle { padding-inline: 20px; }
   .app-walkthrough { height: 680px; }
-  .motion-toggle { position: static; }
   .guide-topics .guide-topic { gap: .6rem; padding-block: 1.2rem; }
   .topic-title { font-size: 1.1rem; }
 }
