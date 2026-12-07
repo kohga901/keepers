@@ -28,6 +28,9 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+# Expo's prebuilt website assets include icon fonts inside dependency build folders.
+!site/public/tutorial/player/assets/**/build/
+!site/public/tutorial/player/assets/**/build/**
 .env
 venv/
 .venv/

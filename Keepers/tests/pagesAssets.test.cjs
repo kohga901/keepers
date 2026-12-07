@@ -1,9 +1,11 @@
+/* global __dirname */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { Buffer } = require('node:buffer');
+const { execFileSync } = require('node:child_process');
 const { preparePagesAssets } = require('../scripts/prepare-pages-assets.cjs');
 
 test('Pages export retains binary assets and resolves rewritten bundle URLs without node_modules directories', (t) => {
@@ -28,4 +30,21 @@ test('Pages export retains binary assets and resolves rewritten bundle URLs with
 
 test('Pages preparation rejects an unexported directory before changing it', () => {
   assert.throws(() => preparePagesAssets(path.join(os.tmpdir(), 'keepers-no-export-here')), /Expected an exported web directory/);
+});
+
+test('the published tutorial icon fonts are valid files included by Git', () => {
+  const repo = path.resolve(__dirname, '../..');
+  const site = path.join(repo, 'site/public');
+  const html = fs.readFileSync(path.join(site, 'tutorial/player/index.html'), 'utf8');
+  const script = html.match(/<script[^>]+src="([^"]+)"/)[1];
+  const bundle = fs.readFileSync(path.join(site, script), 'utf8');
+  const fonts = [...new Set([...bundle.matchAll(/"([^"\s]+\/(?:Ionicons|MaterialCommunityIcons)\.[^"\s]+\.ttf)"/g)].map(match => match[1]))];
+  assert.equal(fonts.length, 2, 'Expected both icon libraries in the exported player');
+  for (const url of fonts) {
+    const filename = path.join(site, url);
+    assert.equal(fs.readFileSync(filename).readUInt32BE(0), 0x00010000, `Invalid font at ${url}`);
+    const relative = path.relative(repo, filename).replaceAll(path.sep, '/');
+    const included = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', relative], { cwd: repo, encoding: 'utf8' });
+    assert.ok(included.trim().split(/\r?\n/).includes(relative), `Git excludes ${relative} from deployment`);
+  }
 });
