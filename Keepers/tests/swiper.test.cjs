@@ -175,13 +175,34 @@ test('an exhausted filtered feed can recover matching cards on refresh', async (
   assert.deepEqual(plain(app.calls.feed[2]), [10, ['black'], null, null]);
 });
 
-test('regression: filtered exhaustion is not presented as a connection failure', {
-  todo: 'BUG-4: refreshDeck treats an empty successful response as a failed load',
-}, async () => {
+test('regression: filtered exhaustion is not presented as a connection failure', async () => {
   let request = 0;
   const app = screen({ recommend: async () => ++request === 1 ? [row(1)] : [] });
   await app.flush(); app.filter(['black']); await app.flush();
   assert.match(app.text(), /No more items match these filters/);
+  app.refresh(); await app.flush();
+  assert.match(app.text(), /No more items match these filters/);
+  assert.doesNotMatch(app.text(), /Check your connection/);
+});
+
+test('failed filtered refresh shows a connection error and a successful empty retry clears it', async () => {
+  for (const failure of [null, new Error('offline')]) {
+    let request = 0;
+    const app = screen({ recommend: async () => {
+      request++;
+      if (request === 1) return [row(1)];
+      if (request === 2) {
+        if (failure instanceof Error) throw failure;
+        return failure;
+      }
+      return [];
+    } });
+    await app.flush(); app.filter(['black']); await app.flush();
+    assert.match(app.text(), /Check your connection/);
+    app.refresh(); await app.flush();
+    assert.match(app.text(), /No more items match these filters/);
+    assert.doesNotMatch(app.text(), /Check your connection/);
+  }
 });
 
 test('opening a listing keeps the final card and blocks insecure or malformed shopping URLs', async () => {

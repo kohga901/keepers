@@ -117,7 +117,7 @@ const App: React.FC = () => {
     setOutOfCards(true);
   };
 
-  // Fetches the next batch and adds it to the deck. Resolves true if any cards were added.
+  // Fetches the next batch. A successful response can contain no remaining cards.
   const loadMoreCards = () => {
     if (pendingFetch.current) return pendingFetch.current;
 
@@ -131,8 +131,9 @@ const App: React.FC = () => {
         // The filter changed while this was loading, so these cards are for the old filter.
         if (generation !== fetchGeneration.current) return false;
 
-        const newCards: Item[] = data ? data.map(toItem) : [];
-        if (newCards.length === 0) return false;
+        if (!data) return false;
+        const newCards: Item[] = data.map(toItem);
+        if (newCards.length === 0) return true;
 
         if (outOfCardsRef.current) {
           // The deck stops rendering once it's swiped through, so start a fresh one.
@@ -161,11 +162,11 @@ const App: React.FC = () => {
     const generation = fetchGeneration.current;
     setIsRefreshing(true);
     setRefreshFailed(false);
-    const loaded = await loadMoreCards();
+    const succeeded = await loadMoreCards();
 
     // The filter changed meanwhile, and the refresh for the new one owns this state now.
     if (generation !== fetchGeneration.current) return;
-    setRefreshFailed(!loaded);
+    setRefreshFailed(!succeeded);
     setIsRefreshing(false);
   };
 
