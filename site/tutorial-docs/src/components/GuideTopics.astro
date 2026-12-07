@@ -1,0 +1,15 @@
+---
+const topics = [
+  { title: 'Getting started', href: '/tutorial/getting-started/', description: 'Set up your account, learn the swipes, and tune your feed.' },
+  { title: 'Saved items & shopping', href: '/tutorial/saved-items/', description: 'Revisit your likes, track a price, and find a retailer listing.' },
+  { title: 'Style map', href: '/tutorial/your-style/', description: 'Explore similar clothing and see where your taste sits on the map.' },
+  { title: 'Style Wraps', href: '/tutorial/style-wraps/', description: 'Discover the styles, colors, and details that appear in your likes.' },
+  { title: 'Account & help', href: '/tutorial/settings/', description: 'Manage your account preferences, history, and item requests.' },
+];
+---
+<div class="guide-topics">
+  {topics.map(topic => <a class="guide-topic" href={topic.href}>
+    <span><span class="topic-title">{topic.title}</span><span class="topic-description">{topic.description}</span></span>
+    <svg class="topic-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+  </a>)}
+</div>

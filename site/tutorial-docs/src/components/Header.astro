@@ -1,0 +1,32 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import legacyLinks from '../data/legacy-links.json';
+import sectionRedirects from '../data/section-redirects.json';
+---
+
+<div class="keepers-docs-header header-inner">
+  <a class="wordmark" href="/" aria-label="Keepers home">
+    <img src="/images/keepers-mark.png" width="42" height="42" alt="" />
+    <span>KEEPERS</span>
+  </a>
+  <Search />
+  <nav class="site-nav" aria-label="Main navigation">
+    <a class="site-section-link" href="/">About</a>
+    <a class="site-section-link" href="/team/">Team</a>
+    <a class="site-section-link" href="/tutorial/" aria-current="page">Tutorial</a>
+    <a class="open-app" href="https://keepers.fashion">Try Keepers</a>
+  </nav>
+</div>
+
+<script is:inline define:vars={{ legacyLinks, sectionRedirects }}>
+  // Preserve links from both the original guide and its grouped pages.
+  function redirectLegacyHash() {
+    const pathname = location.pathname.replace(/\/$/, '');
+    const destination = pathname === '/tutorial'
+      ? legacyLinks[location.hash.slice(1)]
+      : sectionRedirects[`${pathname}/${location.hash}`];
+    if (destination) location.replace(destination);
+  }
+  redirectLegacyHash();
+  window.addEventListener('hashchange', redirectLegacyHash);
+</script>

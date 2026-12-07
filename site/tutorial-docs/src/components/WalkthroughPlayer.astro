@@ -1,0 +1,29 @@
+<div class="walkthrough-controls not-content">
+  <label for="walkthrough-choice">Choose a walkthrough</label>
+  <select id="walkthrough-choice">
+    <option value="welcome">Your first swipes · 7 steps</option>
+    <option value="history">Saved items · 7 steps</option>
+    <option value="graph">The style map · 6 steps</option>
+  </select>
+</div>
+<div class="not-content">
+  <iframe id="walkthrough-player" class="app-walkthrough" src="/tutorial/player/?tour=welcome" title="Keepers swiping walkthrough" width="760" height="600" loading="lazy"></iframe>
+</div>
+<script>
+  const choice = document.querySelector<HTMLSelectElement>('#walkthrough-choice')!;
+  const player = document.querySelector<HTMLIFrameElement>('#walkthrough-player')!;
+  const titles: Record<string, string> = { welcome: 'swiping', history: 'saved items', graph: 'style map' };
+  function selectTour() {
+    const tour = location.hash.slice(1);
+    choice.value = tour in titles ? tour : 'welcome';
+    const source = `/tutorial/player/?tour=${choice.value}`;
+    if (player.getAttribute('src') !== source) player.src = source;
+    player.title = `Keepers ${titles[choice.value]} walkthrough`;
+  }
+  choice.addEventListener('change', () => {
+    history.replaceState(null, '', `#${choice.value}`);
+    selectTour();
+  });
+  window.addEventListener('hashchange', selectTour);
+  selectTour();
+</script>

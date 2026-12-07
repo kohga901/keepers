@@ -1,7 +1,9 @@
 # Keepers capstone website
 
-Public About, Team, and Tutorial pages for reviewers. This is a standalone static
-site: no npm install, build step, application credentials, or backend required.
+Public About, Team, and Tutorial pages for reviewers. Published output is a
+standalone static site, so serving and deploying it requires no npm install,
+build step, application credentials, or backend. The tutorial is authored with
+Astro Starlight, and its generated pages are committed alongside the other pages.
 Its cream, sage, green, gold, and brown palette comes from
 `Keepers/constants/theme.ts`. Public Sans and the logo come from the app's assets.
 The site uses darker supporting text and green buttons for readable contrast.
@@ -24,23 +26,51 @@ asset and navigation URLs are relative to the domain root.
 | `public/index.html` | About / landing page |
 | `public/about.css` | About layout and app preview frames |
 | `public/team/index.html` | Team profiles |
-| `public/tutorial/index.html` | User walkthrough |
+| `tutorial-docs/src/content/docs/` | Starlight tutorial source, including written topics, animated tours, and FAQs |
+| `tutorial-docs/src/components/` | Keepers header, footer, fixed light theme, and legacy section links |
+| `tutorial-docs/src/styles/custom.css` | Keepers colors and typography for the Starlight layout |
+| `public/tutorial/` | Generated Starlight pages and search index; rebuild from `tutorial-docs` |
 | `public/terms/index.html` | Public Terms of Service; text matches `Keepers/constants/termsOfService.ts` |
-| `public/tutorial/walkthroughs.js` | Selects which app tutorial the embedded player opens |
-| `public/tutorial/walkthroughs.css` | Tutorial picker and embedded player sizing |
 | `public/tutorial/player/` | Prebuilt app tutorials and About previews; regenerate rather than edit |
 | `public/styles.css` | Shared layout, typography, and responsive styles |
+| `public/motion.css` | Background animation control shared with Starlight |
 | `public/images/` | Keepers branding; add real headshots and screenshots here |
 | `public/fonts/` | Self-hosted Public Sans fonts and their license |
 
-Navigation and footer markup are deliberately repeated in four small HTML files.
-Keep the footer identical on all four pages, including each page's own link.
-Update all four when changing shared links. Keep the public terms text and last
+Navigation and footer markup are repeated in the About, Team, and Terms HTML
+files. The tutorial uses matching links in its Starlight Header and Footer
+components. Update these sources together when changing shared links.
+Keep the public terms text and last
 updated date aligned with `Keepers/constants/termsOfService.ts` when terms change.
 The animated tours embed the app's
 actual `Tutorial`, demo components, and `TUTORIALS` step definitions. They include
 the same fonts, icons, animations, navigation, and finish labels. The player
 needs JavaScript; the written guide and other pages work without it.
+
+### Rebuild the Starlight tutorial
+
+```powershell
+cd site/tutorial-docs
+npm ci
+npm run build
+```
+
+Edit the MDX files under `src/content/docs/`. Starlight generates grouped sidebar
+navigation, previous/next links, a mobile menu, and a Pagefind search index.
+Nine pages balance focused topics with related tasks: overview, getting started,
+walkthroughs, saved items and shopping, price alerts, style map, Style Wraps,
+settings and requests, and common questions. Written pages show the instructions
+directly, with no redundant section-link list or right sidebar. The walkthrough page
+lets readers switch between the three existing Expo tutorials.
+The docs use the site's Public Sans fonts and light palette. Legacy links such
+as `/tutorial/#history` open the corresponding written topic.
+
+The build first writes to `tutorial-docs/dist/`, then merges the generated files
+into `public/tutorial/`, preserving `public/tutorial/player/`. A check verifies
+all nine guide pages, former page redirects, legacy section links, local assets,
+search, and the player.
+Commit the MDX/configuration changes and regenerated `public/tutorial/` files.
+The Cloudflare Pages settings below continue to serve the prebuilt `public` folder.
 
 ### Rebuild the embedded app tutorials and previews
 

@@ -1,0 +1,15 @@
+{
+  "account": "/tutorial/getting-started/#create-your-account",
+  "swipe": "/tutorial/getting-started/#learn-the-swipes",
+  "filter": "/tutorial/getting-started/#filter-your-feed",
+  "history": "/tutorial/saved-items/#your-liked-and-disliked-items",
+  "alerts": "/tutorial/price-alerts/#price-alerts",
+  "shop": "/tutorial/saved-items/#find-a-place-to-buy",
+  "map": "/tutorial/your-style/#the-style-map",
+  "style-wraps": "/tutorial/style-wraps/#your-style-wrap",
+  "settings": "/tutorial/settings/#settings-and-history",
+  "requests": "/tutorial/settings/#request-an-item",
+  "app-tutorials": "/tutorial/walkthroughs/",
+  "written-tutorial": "/tutorial/getting-started/",
+  "help": "/tutorial/help/"
+}
