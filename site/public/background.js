@@ -186,7 +186,7 @@
   window.addEventListener('resize', resize);
   window.addEventListener('scroll', measureText, { passive: true });
   document.addEventListener('toggle', measureText, true);
-  document.fonts.ready.then(measureText);
+  document.fonts?.ready?.then(measureText);
   new ResizeObserver(measureText).observe(document.body);
   restoreMotion();
   resize();
