@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "Keepers guide screenshots",
+    "slug": "keepers-guide-screenshots",
+    "platforms": ["web"],
+    "web": { "bundler": "metro", "output": "single" }
+  }
+}

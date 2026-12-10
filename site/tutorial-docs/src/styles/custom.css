@@ -67,6 +67,15 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .site-nav .button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .guide-menu-toggle { display: none; }
 .sl-markdown-content .expected { padding: .15rem 0 .15rem 1rem; border-left: 1px solid var(--sage); color: var(--sl-color-gray-2); }
+.sl-markdown-content .guide-screenshot { margin: 2rem 0 2.5rem; }
+.guide-screenshot-frame { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--sl-color-gray-6); }
+.guide-screenshot picture { display: block; }
+.sl-markdown-content .guide-screenshot img { display: block; width: 100%; height: auto; margin: 0; }
+@media (max-width: 49.999rem) {
+  .guide-screenshot-frame { padding: 1rem; }
+  .guide-screenshot picture { max-width: 22rem; margin-inline: auto; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }
+  .sl-markdown-content .guide-screenshot img { aspect-ratio: 390 / 844; }
+}
 .guide-topics { margin-block: 2rem; }
 .guide-topics .guide-topic { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: baseline; padding: 1.5rem 0; border-top: 1px solid var(--line); color: var(--green); text-decoration: none; }
 .guide-topics .guide-topic:last-child { border-bottom: 1px solid var(--line); }

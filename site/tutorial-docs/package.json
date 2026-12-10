@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "screenshots:build": "node scripts/build-screenshots.mjs",
+    "screenshots:capture": "node scripts/capture-screenshots.mjs",
     "build": "astro build && node scripts/publish.mjs && node scripts/check.mjs",
     "check": "node scripts/check.mjs"
   },

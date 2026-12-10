@@ -65,12 +65,47 @@ lets readers switch between the three existing Expo tutorials.
 The docs use the site's Public Sans fonts and light palette. Legacy links such
 as `/tutorial/#history` open the corresponding written topic.
 
+Each task guide section includes a screenshot of the production app components
+with sample data. `GuideScreenshot.astro` selects the phone capture below 800px
+and the desktop capture at wider sizes. Screenshots have no visible captions.
+The Common questions page is text only.
+The 26 WebP assets in `public/images/tutorial/` are captured at twice the display
+resolution, have descriptive alt text, reserve their layout space, and load lazily.
+
 The build first writes to `tutorial-docs/dist/`, then merges the generated files
 into `public/tutorial/`, preserving `public/tutorial/player/`. A check verifies
 all nine guide pages, former page redirects, legacy section links, local assets,
 search, and the player.
 Commit the MDX/configuration changes and regenerated `public/tutorial/` files.
 The Cloudflare Pages settings below continue to serve the prebuilt `public` folder.
+
+### Refresh the written guide screenshots
+
+The capture-only project in `tutorial-docs/screenshots/` imports the current app
+screens and reuses the About preview's sample garments. Its local adapters supply
+sample settings, alerts, tags, and shopping searches; no account or backend is
+used. The capture bundle is written under the ignored `artifacts/` directory and
+is never published. Install the app and tutorial-docs dependencies first.
+
+From `site/tutorial-docs`, run `npm run screenshots:build`, then serve the output
+in a separate terminal from the repository root:
+
+```powershell
+python -m http.server 8081 --bind 127.0.0.1 --directory artifacts/tutorial-capture/public
+```
+
+Start an isolated headless Chrome instance with remote debugging enabled:
+
+```powershell
+$captureProfile = Join-Path (Get-Location) 'artifacts/tutorial-capture/chrome-profile'
+Start-Process -FilePath 'C:\Program Files\Google\Chrome\Application\chrome.exe' -WindowStyle Hidden -ArgumentList '--headless=new','--remote-debugging-port=9222', ('--user-data-dir="' + $captureProfile + '"')
+```
+
+Then run `npm run screenshots:capture` from `site/tutorial-docs`. The script uses
+Node's built-in WebSocket client (Node 22+), waits for fonts and images, checks for
+browser exceptions, and captures 1280×900 desktop and 390×844 phone layouts.
+Review every image, then run `npm run build` to update the pages and search index.
+`CAPTURE_ORIGIN` and `CHROME_DEBUG_URL` can override the local server addresses.
 
 ### Rebuild the embedded app tutorials and previews
 

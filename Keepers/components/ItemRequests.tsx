@@ -250,6 +250,7 @@ const styles = StyleSheet.create({
   },
   half: {
     flex: 1,
+    minWidth: 0,
   },
   list: {
     marginTop: 10,
