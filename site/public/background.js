@@ -9,6 +9,13 @@
   canvas.setAttribute('aria-hidden', 'true');
   const context = canvas.getContext('2d');
   if (!context) return;
+  const outlines = document.createElement('canvas');
+  const softened = document.createElement('canvas');
+  const textMask = document.createElement('canvas');
+  const outlineContext = outlines.getContext('2d');
+  const softContext = softened.getContext('2d');
+  const maskContext = textMask.getContext('2d');
+  if (!outlineContext || !softContext || !maskContext) return;
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -58,15 +65,35 @@
   }
 
   function measureText() {
-    textAreas = [...document.querySelectorAll('h1, h2, h3, p, li, summary, th, td, .site-nav, .wordmark')].map(element => {
-      const rect = element.getBoundingClientRect();
-      return { left: rect.left - 5, top: rect.top + window.scrollY - 5, width: rect.width + 10, height: rect.height + 10 };
-    });
+    textAreas = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!node.textContent.trim() || !parent.closest('h1, h2, h3, p, li, summary, th, td, a, button, label') ||
+          parent.closest('[aria-hidden="true"], .sr-only, script, style, noscript')) continue;
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        if (!rect.width || !rect.height) continue;
+        textAreas.push({ left: rect.left - 8, top: rect.top + window.scrollY - 8, width: rect.width + 16, height: rect.height + 16 });
+      }
+    }
+    maskContext.clearRect(0, 0, width, height);
+    maskContext.beginPath();
+    for (const area of textAreas) {
+      const top = area.top - window.scrollY;
+      if (top + area.height < -24 || top > height + 24) continue;
+      maskContext.roundRect(area.left, top, area.width, area.height, 8);
+    }
+    maskContext.filter = `blur(${8 * canvas.width / width}px)`;
+    maskContext.fillStyle = '#FFFFFF';
+    maskContext.fill();
     draw();
   }
 
   function draw() {
-    context.clearRect(0, 0, width, height);
+    outlineContext.clearRect(0, 0, width, height);
     const compact = width < 700;
     positions.forEach(([x, y], index) => {
       if (compact && index % 2) return;
@@ -76,29 +103,36 @@
       const driftY = Math.cos(phase * .7) * 34;
       const centerX = x * width + driftX;
       const centerY = y * height + driftY;
-      let proximity = 0;
-      for (const area of textAreas) {
-        const top = area.top - window.scrollY;
-        const dx = Math.max(area.left - centerX, 0, centerX - area.left - area.width);
-        const dy = Math.max(top - centerY, 0, centerY - top - area.height);
-        const distance = Math.hypot(dx, dy) - size * .65;
-        proximity = Math.max(proximity, 1 - Math.min(1, Math.max(0, distance / 40)));
-      }
-      // Fade each complete outline gently near copy, preserving its shape.
-      const fade = proximity * proximity * (3 - 2 * proximity);
-      context.save();
-      context.translate(centerX, centerY);
-      context.rotate(Math.sin(phase * .6) * .18 + (index % 2 ? .18 : -.18));
-      context.scale(size / 24, size / 24);
-      context.translate(-12, -12);
-      context.strokeStyle = index % 5 === 2 ? '#B46617' : '#6D9773';
-      context.globalAlpha = (compact ? .25 : .32) * (1 - .45 * fade);
-      context.lineWidth = .4;
-      context.lineCap = 'round';
-      context.lineJoin = 'round';
-      context.stroke(shapes[index % shapes.length]);
-      context.restore();
+      outlineContext.save();
+      outlineContext.translate(centerX, centerY);
+      outlineContext.rotate(Math.sin(phase * .6) * .18 + (index % 2 ? .18 : -.18));
+      outlineContext.scale(size / 24, size / 24);
+      outlineContext.translate(-12, -12);
+      outlineContext.strokeStyle = index % 5 === 2 ? '#B46617' : '#6D9773';
+      outlineContext.globalAlpha = compact ? .25 : .32;
+      // Preserve the About page's outline weight regardless of icon size.
+      outlineContext.lineWidth = 1.3 * 24 / size;
+      outlineContext.lineCap = 'round';
+      outlineContext.lineJoin = 'round';
+      outlineContext.stroke(shapes[index % shapes.length]);
+      outlineContext.restore();
     });
+    // Blend only the backdrop under text, with feathered edges and crisp outlines elsewhere.
+    softContext.clearRect(0, 0, width, height);
+    softContext.globalAlpha = .6;
+    softContext.filter = `blur(${6 * canvas.width / width}px)`;
+    softContext.drawImage(outlines, 0, 0, width, height);
+    softContext.globalAlpha = 1;
+    softContext.filter = 'none';
+    softContext.globalCompositeOperation = 'destination-in';
+    softContext.drawImage(textMask, 0, 0, width, height);
+    softContext.globalCompositeOperation = 'source-over';
+    context.clearRect(0, 0, width, height);
+    context.drawImage(outlines, 0, 0, width, height);
+    context.globalCompositeOperation = 'destination-out';
+    context.drawImage(textMask, 0, 0, width, height);
+    context.globalCompositeOperation = 'source-over';
+    context.drawImage(softened, 0, 0, width, height);
   }
 
   function animate(time) {
@@ -124,9 +158,11 @@
     width = document.documentElement.clientWidth;
     height = window.innerHeight;
     const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    for (const layer of [canvas, outlines, softened, textMask]) {
+      layer.width = Math.round(width * ratio);
+      layer.height = Math.round(height * ratio);
+      layer.getContext('2d').setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
     measureText();
   }
 
@@ -148,9 +184,9 @@
   reducedMotion.addEventListener('change', updateMotion);
   document.addEventListener('visibilitychange', updateMotion);
   window.addEventListener('resize', resize);
-  window.addEventListener('scroll', () => {
-    if (paused || reducedMotion.matches) draw();
-  }, { passive: true });
+  window.addEventListener('scroll', measureText, { passive: true });
+  document.addEventListener('toggle', measureText, true);
+  document.fonts.ready.then(measureText);
   new ResizeObserver(measureText).observe(document.body);
   restoreMotion();
   resize();

@@ -78,6 +78,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 }
 .guide-topics { margin-block: 2rem; }
 .guide-topics .guide-topic { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: baseline; padding: 1.5rem 0; border-top: 1px solid var(--line); color: var(--green); text-decoration: none; }
+.guide-topics .guide-topic:first-child { border-top: 0; }
 .guide-topics .guide-topic:last-child { border-bottom: 1px solid var(--line); }
 .guide-topic > span, .guide-topic span > span { margin: 0; }
 .topic-title { display: block; font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
@@ -85,12 +86,12 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .topic-arrow { width: 20px; height: 20px; align-self: center; }
 .guide-topic:hover .topic-title { text-decoration: underline; text-underline-offset: .2em; }
 main:has(.guide-topics) { display: flex; flex-direction: column; min-height: calc(100svh - var(--sl-nav-height) - var(--keepers-guide-menu-height)); }
-main:has(.guide-topics) > .content-panel:last-child { display: flex; flex-direction: column; flex: 1; }
+main:has(.guide-topics) > .content-panel:last-child { display: flex; flex-direction: column; flex: 1; padding-top: 0; }
 main:has(.guide-topics) > .content-panel:last-child > .sl-container { display: flex; flex-direction: column; flex: 1; width: 100%; }
-main:has(.guide-topics) .sl-markdown-content { display: flex; align-items: center; flex: 1; }
+main:has(.guide-topics) .sl-markdown-content { display: flex; align-items: flex-start; flex: 1; }
 main:has(.guide-topics) .guide-topics { width: 100%; margin: 0; }
 main:has(.guide-topics) .guide-pagination { display: none; }
-main:has(.guide-topics) .keepers-docs-footer { margin-top: 1.5rem; }
+main:has(.guide-topics) .keepers-docs-footer { margin-top: 1.5rem; border-top: 0; }
 .walkthrough-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding-block: 1rem; }
 .walkthrough-controls label { color: var(--green); font-size: .9rem; font-weight: 600; }
 .walkthrough-controls select { min-height: 44px; max-width: 100%; border: 1px solid var(--sage); border-radius: 6px; padding: .6rem 2rem .6rem .75rem; font: inherit; font-size: .9rem; color: var(--ink); background: var(--cream); }

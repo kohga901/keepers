@@ -25,7 +25,7 @@ export default defineConfig({
     head: [
       { tag: 'meta', attrs: { name: 'theme-color', content: '#f2ebdd' } },
       { tag: 'link', attrs: { rel: 'stylesheet', href: '/motion.css?v=1' } },
-      { tag: 'script', attrs: { src: '/background.js?v=6', defer: true } },
+      { tag: 'script', attrs: { src: '/background.js?v=7', defer: true } },
     ],
     sidebar: [
       { label: 'Start here', items: [

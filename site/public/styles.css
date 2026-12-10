@@ -100,7 +100,7 @@ strong { font-weight: 600; }
 .feature { border-top: 1px solid var(--line); padding-top: 1.5rem; }
 .feature svg { margin-bottom: 1rem; }
 .feature p { color: var(--muted); font-size: .95rem; margin-top: .7rem; }
-.tech-section { background: var(--soft); }
+.tech-section { background: rgb(109 151 115 / 15%); }
 .tech-flow { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; list-style: none; padding: 2rem 0; margin: 2rem 0 0; border-block: 1px solid #b1bfa9; }
 .tech-flow li { margin: 0; }
 .tech-flow strong { display: block; color: var(--green); font-size: 1.1rem; }
