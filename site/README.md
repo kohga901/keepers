@@ -24,14 +24,14 @@ asset and navigation URLs are relative to the domain root.
 | File | Content |
 | --- | --- |
 | `public/index.html` | About / landing page |
-| `public/about.css` | About layout and app preview frames |
+| `public/about.css` | About layout and static screenshot frames |
 | `public/team/index.html` | Team profiles |
 | `tutorial-docs/src/content/docs/` | Starlight tutorial source, including written topics, animated tours, and FAQs |
 | `tutorial-docs/src/components/` | Keepers header, footer, fixed light theme, and legacy section links |
 | `tutorial-docs/src/styles/custom.css` | Keepers colors and typography for the Starlight layout |
 | `public/tutorial/` | Generated Starlight pages and search index; rebuild from `tutorial-docs` |
 | `public/terms/index.html` | Public Terms of Service; text matches `Keepers/constants/termsOfService.ts` |
-| `public/tutorial/player/` | Prebuilt app tutorials and About previews; regenerate rather than edit |
+| `public/tutorial/player/` | Prebuilt app tutorials and preview runtime; regenerate rather than edit |
 | `public/styles.css` | Shared layout, typography, and responsive styles |
 | `public/motion.css` | Background animation control shared with Starlight |
 | `public/images/` | Keepers branding; add real headshots and screenshots here |
@@ -71,6 +71,8 @@ and the desktop capture at wider sizes. Screenshots have no visible captions.
 The Common questions page is text only.
 The 26 WebP assets in `public/images/tutorial/` are captured at twice the display
 resolution, have descriptive alt text, reserve their layout space, and load lazily.
+Previous and Next stay in two columns on narrow screens, with compact labels and
+spacing so both destinations remain readable.
 
 The build first writes to `tutorial-docs/dist/`, then merges the generated files
 into `public/tutorial/`, preserving `public/tutorial/player/`. A check verifies
@@ -82,10 +84,12 @@ The Cloudflare Pages settings below continue to serve the prebuilt `public` fold
 ### Refresh the written guide screenshots
 
 The capture-only project in `tutorial-docs/screenshots/` imports the current app
-screens and reuses the About preview's sample garments. Its local adapters supply
+screens and reuses the preview runtime's sample garments. Its local adapters supply
 sample settings, alerts, tags, and shopping searches; no account or backend is
 used. The capture bundle is written under the ignored `artifacts/` directory and
 is never published. Install the app and tutorial-docs dependencies first.
+The shared preview catalog includes nine distinct garment photos. New sample
+photo prompts and filenames are recorded in `tutorial-docs/screenshots/CLOTHING.md`.
 
 From `site/tutorial-docs`, run `npm run screenshots:build`, then serve the output
 in a separate terminal from the repository root:
@@ -120,12 +124,16 @@ $env:EXPO_NO_DOTENV = '1'
 npm run build
 ```
 
-The standalone entry is `Keepers/components/tutorial/SiteTutorials.tsx`. About
-previews render the production Swiper, History, Graph, and Style Wraps screens.
+The standalone entry is `Keepers/components/tutorial/SiteTutorials.tsx`. Its
+preview mode renders the production Swiper, History, Graph, and Style Wraps screens.
 The standalone Metro config supplies sample data and dollar prices with
 generated garment photos and the app's bundled graph coordinates. The player
 requires no sign-in or backend connection. Commit the regenerated
 `site/public/tutorial/player/` assets when changing its shared components or demos.
+
+The About page uses static screenshots from `public/images/tutorial/`, with no
+embedded app frames or internal scrolling. Use the written guide screenshot
+workflow above to refresh these images; rebuilding the player does not change them.
 
 ### Finish team profiles before submission
 

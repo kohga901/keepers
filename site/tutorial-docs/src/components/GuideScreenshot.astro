@@ -4,8 +4,8 @@ interface Props {
   alt: string;
 }
 const { name, alt } = Astro.props;
-const desktop = `/images/tutorial/${name}-desktop.webp`;
-const mobile = `/images/tutorial/${name}-mobile.webp`;
+const desktop = `/images/tutorial/${name}-desktop.webp?v=2`;
+const mobile = `/images/tutorial/${name}-mobile.webp?v=2`;
 ---
 
 <figure class="guide-screenshot">

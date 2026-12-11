@@ -106,11 +106,18 @@ main:has(.guide-topics) .keepers-docs-footer { margin-top: 1.5rem; border-top: 0
 .keepers-docs-footer p { margin-top: 1rem; }
 .keepers-docs-footer a { color: var(--green); }
 .guide-pagination { margin-top: 3rem; }
+.guide-pagination .pagination-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .guide-pagination .pagination-links a { background: var(--green); border-color: var(--green); border-radius: 12px; color: var(--cream); box-shadow: none; }
+.guide-pagination .pagination-links a, .guide-pagination .pagination-links a > span { min-width: 0; }
+.guide-pagination .pagination-links a[rel='next'] { grid-column: 2; }
 .guide-pagination .pagination-links .link-title { color: var(--cream); font-size: 1.25rem; font-weight: 600; }
 .guide-pagination .pagination-links a:hover { background: var(--ink); border-color: var(--ink); }
 .guide-pagination:empty { display: none; }
 @media (max-width: 49.999rem) {
+  .guide-pagination .pagination-links { gap: .75rem; }
+  .guide-pagination .pagination-links a { padding: .875rem .5rem; gap: .25rem; font-size: .75rem; }
+  .guide-pagination .pagination-links .link-title { font-size: .875rem; line-height: 1.4; }
+  .guide-pagination .pagination-links svg { width: 1rem; height: 1rem; }
   :root, :root[data-theme='light'] { --keepers-guide-menu-height: 44px; }
   .guide-menu-toggle { position: fixed; inset-inline: 0; top: var(--sl-nav-height); z-index: var(--sl-z-index-navbar); display: flex; align-items: center; gap: .5rem; width: 100%; height: var(--keepers-guide-menu-height); padding: 0 32px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--green); background: var(--cream); font: 600 .85rem 'Public Sans', sans-serif; cursor: pointer; }
   .guide-menu-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }

@@ -9,9 +9,8 @@
 .about-hero .intro { margin-top: 1.6rem; max-width: 43ch; }
 .about-feature-figure figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; max-width: 350px; margin: .75rem auto 0; color: var(--muted); font-size: .8rem; }
 .preview-stage {
-  display: flex;
+  display: block;
   width: min(100%, 350px);
-  aspect-ratio: 350 / 710;
   margin-inline: auto;
 }
 .preview-frame { display: block; width: 100%; min-width: 0; height: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--cream); box-shadow: 0 10px 28px #00000018; pointer-events: none; }

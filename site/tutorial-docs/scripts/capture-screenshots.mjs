@@ -40,8 +40,9 @@ async function waitFor(expression) {
   throw new Error(`Preview did not become ready: ${expression}`);
 }
 async function open(screen, text) {
-  await send('Page.navigate', { url: `${origin}/?screen=${screen}` });
-  await waitFor(`document.body.innerText.includes(${JSON.stringify(text)})`);
+  const url = `${origin}/?screen=${screen}&capture=${Date.now()}`;
+  await send('Page.navigate', { url });
+  await waitFor(`location.href === ${JSON.stringify(url)} && document.body.innerText.includes(${JSON.stringify(text)})`);
   await evaluate('document.fonts.ready.then(() => true)');
   await waitFor('[...document.images].every(image => image.complete && image.naturalWidth > 0)');
 }
@@ -67,6 +68,8 @@ async function capture(name, format) {
 await mkdir(output, { recursive: true });
 await send('Runtime.enable');
 await send('Page.enable');
+await send('Network.enable');
+await send('Network.setCacheDisabled', { cacheDisabled: true });
 try {
   for (const [format, width, height] of [['desktop', 1280, 900], ['mobile', 390, 844]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: false });

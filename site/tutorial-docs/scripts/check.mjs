@@ -37,8 +37,8 @@ for (const topic of topics) {
   const source = await readFile(topic, 'utf8');
   const screenshots = [...source.matchAll(/<GuideScreenshot name="([^"]+)"/g)];
   for (const [, name] of screenshots) {
-    assert.ok(html.includes(`srcset="/images/tutorial/${name}-mobile.webp"`), `Missing responsive mobile screenshot for ${name}`);
-    assert.ok(html.includes(`src="/images/tutorial/${name}-desktop.webp"`), `Missing desktop screenshot for ${name}`);
+    assert.ok(html.includes(`srcset="/images/tutorial/${name}-mobile.webp?v=2"`), `Missing responsive mobile screenshot for ${name}`);
+    assert.ok(html.includes(`src="/images/tutorial/${name}-desktop.webp?v=2"`), `Missing desktop screenshot for ${name}`);
     for (const format of ['desktop', 'mobile']) {
       const image = await stat(path.join(site, 'images/tutorial', `${name}-${format}.webp`));
       assert.ok(image.size > 1000, `Empty screenshot: ${name}-${format}`);
