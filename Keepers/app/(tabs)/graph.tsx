@@ -264,7 +264,7 @@ export default function GraphTab() {
   if (!POINTS.length) return <View style={[styles.empty, { backgroundColor: theme.background, paddingTop: headerHeight }]}><Text style={textColor}>No clothing positions are available yet.</Text></View>;
 
   return <View style={[styles.screen, { backgroundColor: theme.background }]}>
-    <View style={[styles.header, { backgroundColor: theme.primary, height: headerHeight }]}>
+    <View style={[styles.header, { backgroundColor: theme.headerBg, height: headerHeight }]}>
       <View style={[styles.headerRow, Platform.OS === 'web' && styles.webContent, { height: headerHeight - insets.top }]}>
         <View style={styles.modeWrapper}>
         <View style={[styles.modes, { width: modeWidth * 2 + 8, backgroundColor: theme.tabBg, borderColor: theme.border }]}>

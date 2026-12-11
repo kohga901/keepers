@@ -216,7 +216,7 @@ const App: React.FC = () => {
       <Animated.View
         style={[
           styles.headerContainer,
-          { backgroundColor: theme.primary, height: headerHeight, transform: [{ translateY: headerTranslate }] },
+          { backgroundColor: theme.headerBg, height: headerHeight, transform: [{ translateY: headerTranslate }] },
         ]}
       >
         <View style={[styles.headerRow, Platform.OS === 'web' && styles.webContent, { height: headerBarHeight }]}>
